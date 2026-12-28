@@ -1,5 +1,23 @@
 # CloudStream
 
+> ## 🔇 This fork: Profanity Filter
+>
+> This fork adds one feature to upstream CloudStream: **automatic profanity
+> muting**. It reads the selected subtitle track, flags cues containing
+> blocked words, and silences the audio for those cues. Three tiers
+> (strong / moderate / mild), custom blocked words, and an option to hide
+> captions while filtering — all under **Settings → Player → Profanity
+> Filter**.
+>
+> **Skeptical? Run the 30-second litmus test:** tap **Test Profanity
+> Filter** in those settings. A bundled clip plays six labeled lines;
+> the strong and moderate lines should be muted, the rest audible.
+> Details and limitations: [PROFANITY_FILTER.md](PROFANITY_FILTER.md)
+>
+> Everything else is upstream CloudStream, synced weekly. Extension
+> repositories, backup/restore, and playback work as usual. Builds are
+> produced by GitHub Actions (see the Actions tab for the latest APK).
+
 **⚠️ Warning: By default, this app doesn't provide any video sources; you have to install extensions to add functionality to the app.**
 <p align="left"><a href="https://github.com/recloudstream/cloudstream/releases/download/pre-release/app-prerelease-release.apk"><img src=".github/images/download-cloudstream-pre.png" alt="Download Cloudstream Pre-Release" width=430/></a></p>
 
