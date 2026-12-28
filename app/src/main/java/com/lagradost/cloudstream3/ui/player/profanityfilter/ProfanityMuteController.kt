@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.media3.common.Player
+import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,6 +58,11 @@ class ProfanityMuteController(
     private var dubReplacements: Boolean = false
     private var dubPlayer: DubPlayer? = null
     private var mutedViaVolume: Boolean = false
+    // Live cue fallback for embedded subtitle tracks (no fetchable file):
+    // when a rendered cue contains profanity, mute briefly from that moment.
+    @Volatile private var cueMuteUntilMs: Long = 0L
+    @Volatile private var cueDubForm: String = "base"
+    @Volatile private var activeRegex: Regex? = null
 
     /**
      * CloudStream's subtitle offset: cues are displayed at (cueTime - offset), so a
@@ -110,6 +116,29 @@ class ProfanityMuteController(
             }
         }
 
+        override fun onCues(cueGroup: CueGroup) {
+            if (!isFilterEnabled || muteIntervals.isNotEmpty()) return
+            val regex = activeRegex ?: return
+            val text = cueGroup.cues.joinToString(" ") { it.text?.toString() ?: "" }
+            if (text.isBlank()) return
+            val clean = SubtitleProfanityParser.stripSdhDescriptions(
+                SubtitleProfanityParser.stripFormattingTags(text)
+            )
+            val match = regex.find(clean) ?: return
+            val activePlayer = player ?: return
+            cueDubForm = when {
+                match.value.length >= 10 && match.value.endsWith("ing", true) -> "longing"
+                match.value.length >= 10 -> "long"
+                match.value.endsWith("ing", true) -> "ing"
+                match.value.endsWith("ed", true) -> "ed"
+                match.value.endsWith("er", true) -> "er"
+                else -> "base"
+            }
+            cueMuteUntilMs = activePlayer.currentPosition + 1800L
+            evaluateNow()
+            scheduleNextTick()
+        }
+
         override fun onPositionDiscontinuity(
             oldPosition: Player.PositionInfo,
             newPosition: Player.PositionInfo,
@@ -122,7 +151,7 @@ class ProfanityMuteController(
     private val pollRunnable = object : Runnable {
         override fun run() {
             val activePlayer = player ?: return
-            if (!isFilterEnabled || muteIntervals.isEmpty() || !activePlayer.isPlaying) {
+            if (!isFilterEnabled || !activePlayer.isPlaying) {
                 restoreVolumeIfMuted()
                 return
             }
@@ -178,6 +207,7 @@ class ProfanityMuteController(
      */
     fun refreshSettings(): ProfanityDictionary.FilterConfig {
         val config = ProfanityDictionary.loadConfig(context)
+        activeRegex = ProfanityDictionary.buildActiveRegex(context)
         isFilterEnabled = config.enabled
         hideSubtitles = config.enabled && config.hideSubtitles
         keepBackground = config.keepBackground
@@ -300,12 +330,13 @@ class ProfanityMuteController(
     }
 
     private fun evaluatePosition(activePlayer: ExoPlayer, positionMs: Long) {
-        if (!isFilterEnabled || muteIntervals.isEmpty()) {
+        if (!isFilterEnabled) {
             restoreVolumeIfMuted()
             return
         }
         val activeInterval = muteIntervals.firstOrNull { positionMs in it.startMs..it.endMs }
-        val shouldMute = activeInterval != null
+        val cueMuting = muteIntervals.isEmpty() && activePlayer.currentPosition < cueMuteUntilMs
+        val shouldMute = activeInterval != null || cueMuting
         if (shouldMute && !isCurrentlyMuted) {
             if (keepBackground) {
                 // Remove dialogue only; music/effects keep playing.
@@ -320,8 +351,8 @@ class ProfanityMuteController(
             if (dubReplacements) {
                 val player = dubPlayer ?: DubPlayer(context).also { dubPlayer = it }
                 player.playRandom(
-                    activeInterval?.dubForm ?: "base",
-                    activeInterval?.let { it.endMs - it.startMs } ?: 0L
+                    activeInterval?.dubForm ?: cueDubForm,
+                    activeInterval?.let { it.endMs - it.startMs } ?: 1200L
                 )
             }
         } else if (!shouldMute && isCurrentlyMuted) {
@@ -348,7 +379,7 @@ class ProfanityMuteController(
 
     private fun scheduleNextTick() {
         mainHandler.removeCallbacks(pollRunnable)
-        if (player != null && isFilterEnabled && muteIntervals.isNotEmpty()) {
+        if (player != null && isFilterEnabled) {
             mainHandler.postDelayed(pollRunnable, pollIntervalMs)
         }
     }

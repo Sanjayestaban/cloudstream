@@ -326,8 +326,11 @@ class CS3IPlayer : IPlayer {
         val controller = profanityMuteController ?: return
         val config = controller.refreshSettings()
         applyProfanitySubtitleVisibility()
+        // Fall back to the first external English track whenever the selected
+        // subtitle is missing or embedded (e.g. YouTube captions not selected),
+        // so filtering works even when no captions are shown.
         val target = subtitle?.takeIf { it.origin != SubtitleOrigin.EMBEDDED_IN_VIDEO }
-            ?: if (config.enabled && config.hideSubtitles) {
+            ?: if (config.enabled) {
                 (profanityAvailableSubtitles + subtitleHelper.getAllSubtitles())
                     .firstOrNull {
                         it.origin != SubtitleOrigin.EMBEDDED_IN_VIDEO &&
