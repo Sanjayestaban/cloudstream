@@ -54,6 +54,8 @@ class ProfanityMuteController(
     @Volatile
     private var hideSubtitles: Boolean = false
     private var keepBackground: Boolean = true
+    private var dubReplacements: Boolean = false
+    private var dubPlayer: DubPlayer? = null
     private var mutedViaVolume: Boolean = false
 
     /**
@@ -164,6 +166,8 @@ class ProfanityMuteController(
      * Releases all resources. Call from `CS3IPlayer.releasePlayer()` or fragment `onDestroyView()`.
      */
     fun release() {
+        dubPlayer?.release()
+        dubPlayer = null
         detach()
         muteIntervals = emptyList()
         scope.cancel()
@@ -177,6 +181,7 @@ class ProfanityMuteController(
         isFilterEnabled = config.enabled
         hideSubtitles = config.enabled && config.hideSubtitles
         keepBackground = config.keepBackground
+        dubReplacements = config.dubReplacements
         if (!isFilterEnabled) {
             stopPolling()
             restoreVolumeIfMuted()
@@ -311,6 +316,10 @@ class ProfanityMuteController(
                 mutedViaVolume = true
             }
             isCurrentlyMuted = true
+            if (dubReplacements) {
+                val player = dubPlayer ?: DubPlayer(context).also { dubPlayer = it }
+                player.playRandom()
+            }
         } else if (!shouldMute && isCurrentlyMuted) {
             DialogueSuppressor.active = false
             if (mutedViaVolume) {

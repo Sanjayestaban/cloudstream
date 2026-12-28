@@ -38,7 +38,8 @@ import java.io.IOException
 import java.io.InputStreamReader
 
 object InAppUpdater {
-    private const val GITHUB_USER_NAME = "recloudstream"
+    // Profanity filter fork: check this fork for updates, not upstream.
+    private const val GITHUB_USER_NAME = "Sanjayestaban"
     private const val GITHUB_REPO = "cloudstream"
 
     private const val PRERELEASE_PACKAGE_NAME = "com.lagradost.cloudstream3.prerelease"
@@ -85,12 +86,9 @@ object InAppUpdater {
 
     private suspend fun Activity.getAppUpdate(installPrerelease: Boolean): Update {
         return try {
-            when {
-                // No updates on debug version
-                BuildConfig.DEBUG -> Update(false, null, null, null, null)
-                BuildConfig.FLAVOR == "prerelease" || installPrerelease -> getPreReleaseUpdate()
-                else -> getReleaseUpdate()
-            }
+            // Fork builds are prerelease-debug; still check the fork's
+            // rolling "latest" release for updates.
+            getPreReleaseUpdate()
         } catch (e: Exception) {
             Log.e(LOG_TAG, Log.getStackTraceString(e))
             Update(false, null, null, null, null)
@@ -151,38 +149,38 @@ object InAppUpdater {
     }
 
     private suspend fun Activity.getPreReleaseUpdate(): Update {
-        val tagUrl =
-            "https://api.github.com/repos/$GITHUB_USER_NAME/$GITHUB_REPO/git/ref/tags/pre-release"
-        val releaseUrl = "https://api.github.com/repos/$GITHUB_USER_NAME/$GITHUB_REPO/releases"
+        // Fork: the rolling "latest" release always holds the newest build.
+        // Compare the master branch head against this build's commit hash.
+        val branchUrl =
+            "https://api.github.com/repos/$GITHUB_USER_NAME/$GITHUB_REPO/branches/master"
+        val releaseUrl =
+            "https://api.github.com/repos/$GITHUB_USER_NAME/$GITHUB_REPO/releases/tags/latest"
         val headers = mapOf("Accept" to "application/vnd.github.v3+json")
-        val response = parseJson<Array<GithubRelease>>(
+
+        val found = parseJson<GithubRelease>(
             app.get(releaseUrl, headers = headers).text
-        ).toList()
-
-        val found = response.lastOrNull { rel ->
-            rel.prerelease || rel.tagName == "pre-release"
-        }
-
-        val foundAsset = found?.assets?.filter { it ->
+        )
+        val foundAsset = found.assets.firstOrNull {
             it.contentType == "application/vnd.android.package-archive"
-        }?.getOrNull(0)
+        } ?: return Update(false, null, null, null, null)
 
-        if (foundAsset == null) {
-            return Update(false, null, null, null, null)
-        }
-
-        val tagResponse = parseJson<GithubTag>(app.get(tagUrl, headers = headers).text)
-        val updateCommitHash = tagResponse.githubObject.sha.trim().take(7)
-        Log.d(LOG_TAG, "Fetched GitHub tag: $updateCommitHash")
+        val branchResponse = parseJson<GithubBranch>(app.get(branchUrl, headers = headers).text)
+        val updateCommitHash = branchResponse.commit.sha.trim().take(7)
+        Log.d(LOG_TAG, "Fetched fork master commit: $updateCommitHash")
 
         return Update(
-            currentCommitHash() != updateCommitHash,
+            currentCommitHash().isNotEmpty() && currentCommitHash() != updateCommitHash,
             foundAsset.browserDownloadUrl,
             updateCommitHash,
             found.body,
             found.nodeId
         )
     }
+
+    @Serializable
+    private data class GithubBranch(
+        @JsonProperty("commit") @SerialName("commit") val commit: GithubObject,
+    )
 
     private val updateLock = Mutex()
 

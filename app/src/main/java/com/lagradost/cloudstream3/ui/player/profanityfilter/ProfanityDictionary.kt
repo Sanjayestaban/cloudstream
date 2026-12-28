@@ -24,6 +24,7 @@ object ProfanityDictionary {
     const val PREF_HIDE_SUBTITLES = "profanity_filter_hide_subtitles"
     const val PREF_PRECISE_MUTING = "profanity_filter_precise_muting"
     const val PREF_KEEP_BACKGROUND = "profanity_filter_keep_background"
+    const val PREF_DUB_REPLACEMENTS = "profanity_filter_dub_replacements"
     const val PREF_CUSTOM_WORDS = "profanity_filter_custom_words"
 
     // Safe suffix matching for common English inflections while keeping strict \b word boundaries
@@ -40,6 +41,7 @@ object ProfanityDictionary {
         val hideSubtitles: Boolean = false,
         val preciseMuting: Boolean = true,
         val keepBackground: Boolean = true,
+        val dubReplacements: Boolean = false,
         val customWords: List<String> = emptyList()
     )
 
@@ -66,6 +68,7 @@ object ProfanityDictionary {
             hideSubtitles = prefs.getBoolean(PREF_HIDE_SUBTITLES, false),
             preciseMuting = prefs.getBoolean(PREF_PRECISE_MUTING, true),
             keepBackground = prefs.getBoolean(PREF_KEEP_BACKGROUND, true),
+            dubReplacements = prefs.getBoolean(PREF_DUB_REPLACEMENTS, false),
             customWords = parseCustomWords(prefs.getString(PREF_CUSTOM_WORDS, "") ?: "")
         )
     }

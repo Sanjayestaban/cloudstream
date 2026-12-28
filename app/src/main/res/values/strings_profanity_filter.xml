@@ -25,6 +25,9 @@
     <string name="profanity_filter_keep_background_title">Keep Background Audio</string>
     <string name="profanity_filter_keep_background_summary">Remove only the dialogue (center channel) while muting, keeping music and effects. Applies from next playback</string>
 
+    <string name="profanity_filter_dub_title">Dub Replacement Words</string>
+    <string name="profanity_filter_dub_summary">Play a random clean word (\'Fudge!\', \'Shoot!\', \'Son of a biscuit!\') over each mute, TV-edit style</string>
+
     <string name="profanity_filter_test_url_title">Custom Test Video Link</string>
     <string name="profanity_filter_test_url_dialog_message">Paste a YouTube or direct video link to use as the litmus test (needs an extractor/subtitles to filter)</string>
     <string name="profanity_filter_test_link_title">Play Custom Test Link</string>
