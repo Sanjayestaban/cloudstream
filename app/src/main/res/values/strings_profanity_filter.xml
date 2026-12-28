@@ -19,6 +19,9 @@
     <string name="profanity_filter_hide_subtitles_title">Hide Subtitles While Filtering</string>
     <string name="profanity_filter_hide_subtitles_summary">Keep captions hidden on screen while still muting flagged audio in the background</string>
 
+    <string name="profanity_filter_test_title">Test Profanity Filter</string>
+    <string name="profanity_filter_test_summary">Play a short test clip: strong and moderate lines should be muted, clean and mild lines audible</string>
+
     <string name="profanity_filter_custom_words_title">Extra Custom Blocked Words</string>
     <string name="profanity_filter_custom_words_dialog_message">Enter extra words or phrases separated by commas (for example: dang, shoot, fudge)</string>
 </resources>

@@ -1,0 +1,94 @@
+package com.lagradost.cloudstream3.ui.player.profanityfilter
+
+import android.app.Activity
+import android.net.Uri
+import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.ui.player.ExtractorUri
+import com.lagradost.cloudstream3.ui.player.GeneratorPlayer
+import com.lagradost.cloudstream3.ui.player.NoVideoGenerator
+import com.lagradost.cloudstream3.ui.player.SubtitleData
+import com.lagradost.cloudstream3.ui.player.SubtitleOrigin
+import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import com.lagradost.cloudstream3.utils.UIHelper.navigate
+import java.io.File
+
+/**
+ * Built-in self-test for the profanity filter: plays a short bundled clip
+ * whose subtitles contain one line per tier, so the user can verify their
+ * settings before starting a movie. No network or external file needed.
+ *
+ * Expected with default settings (Strong ON, Moderate ON, Mild OFF):
+ * line 1 audible, lines 2-3 muted, line 4 audible, line 5 audible
+ * (false-positive check), line 6 audible.
+ */
+object ProfanityFilterTestPlayer {
+    // Stored base64-encoded so the asset stays a text file in the repo.
+    private const val VIDEO_ASSET = "profanity_filter_test.mp4.b64"
+    private const val SUBTITLE_ASSET = "profanity_filter_test.srt"
+
+    fun play(activity: Activity) {
+        val dir = File(activity.cacheDir, "profanity-filter-test").apply { mkdirs() }
+        val video = extractBase64Asset(activity, VIDEO_ASSET, File(dir, "profanity_filter_test.mp4"))
+        val subtitles = extractAsset(activity, SUBTITLE_ASSET, File(dir, SUBTITLE_ASSET))
+
+        activity.navigate(
+            R.id.global_to_navigation_player,
+            GeneratorPlayer.newInstance(
+                TestGenerator(video, subtitles),
+                0
+            )
+        )
+    }
+
+    private fun extractBase64Asset(activity: Activity, assetName: String, target: File): File {
+        val encoded = activity.assets.open(assetName).bufferedReader().use { it.readText() }
+        target.writeBytes(android.util.Base64.decode(encoded, android.util.Base64.DEFAULT))
+        return target
+    }
+
+    private fun extractAsset(activity: Activity, assetName: String, target: File): File {
+        activity.assets.open(assetName).use { input ->
+            target.outputStream().use { output -> input.copyTo(output) }
+        }
+        return target
+    }
+
+    private class TestGenerator(
+        private val video: File,
+        private val subtitles: File
+    ) : NoVideoGenerator(TEST_ID) {
+        override suspend fun generateLinks(
+            clearCache: Boolean,
+            sourceTypes: Set<ExtractorLinkType>,
+            callback: (Pair<ExtractorLink?, ExtractorUri?>) -> Unit,
+            subtitleCallback: (SubtitleData) -> Unit,
+            offset: Int,
+            isCasting: Boolean
+        ): Boolean {
+            callback(
+                null to ExtractorUri(
+                    uri = Uri.fromFile(video),
+                    name = "Profanity Filter Test",
+                    id = TEST_ID
+                )
+            )
+            subtitleCallback(
+                SubtitleData(
+                    originalName = "English",
+                    nameSuffix = "test",
+                    url = Uri.fromFile(subtitles).toString(),
+                    // URL origin (not DOWNLOADED_FILE) so the player
+                    // auto-selects this track like a streamed subtitle.
+                    origin = SubtitleOrigin.URL,
+                    mimeType = "application/x-subrip",
+                    headers = emptyMap(),
+                    languageCode = "en"
+                )
+            )
+            return true
+        }
+    }
+
+    private const val TEST_ID = 0x50524654 // "PRFT"
+}
