@@ -35,7 +35,7 @@ difference before starting a movie.
 - **Precise Muting** (on) — mute only around the flagged word, estimated from its position in the subtitle line; off mutes the whole line
 - **Extra Custom Blocked Words** — comma-separated words/phrases to also mute
 - **Test Profanity Filter** — the litmus test above
-- **Dub Replacement Words** (off) — play a random clean word ("Fudge!", "Shoot!", "Son of a biscuit!") over each mute, TV-edit style
+- **Dub Replacement Words** (on) — play a random clean word ("Fudge!", "Shoot!", "Son of a biscuit!") over each mute, TV-edit style
 - **Custom Test Video Link** — paste a YouTube or direct video link (defaults to the Patton opening speech clip) and play it with **Play Custom Test Link** instead of the bundled clip; filtering depends on an installed extractor providing subtitles for that link
 
 ## Limitations

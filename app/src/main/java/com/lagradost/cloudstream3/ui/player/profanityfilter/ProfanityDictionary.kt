@@ -41,7 +41,7 @@ object ProfanityDictionary {
         val hideSubtitles: Boolean = false,
         val preciseMuting: Boolean = true,
         val keepBackground: Boolean = true,
-        val dubReplacements: Boolean = false,
+        val dubReplacements: Boolean = true,
         val customWords: List<String> = emptyList()
     )
 
@@ -68,7 +68,7 @@ object ProfanityDictionary {
             hideSubtitles = prefs.getBoolean(PREF_HIDE_SUBTITLES, false),
             preciseMuting = prefs.getBoolean(PREF_PRECISE_MUTING, true),
             keepBackground = prefs.getBoolean(PREF_KEEP_BACKGROUND, true),
-            dubReplacements = prefs.getBoolean(PREF_DUB_REPLACEMENTS, false),
+            dubReplacements = prefs.getBoolean(PREF_DUB_REPLACEMENTS, true),
             customWords = parseCustomWords(prefs.getString(PREF_CUSTOM_WORDS, "") ?: "")
         )
     }
