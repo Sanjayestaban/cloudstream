@@ -31,6 +31,7 @@ difference before starting a movie.
 - **Mute Moderate Profanity** (on) — moderate profanity and crude terms
 - **Mute Mild Profanity** (off) — mild PG-13 words
 - **Hide Subtitles While Filtering** (off) — captions hidden, muting continues
+- **Keep Background Audio** (on) — during a mute, only the dialogue is removed (center channel in 5.1, mid/side extraction in stereo), so music and effects keep playing; centered music content is reduced too. Applies from next playback
 - **Precise Muting** (on) — mute only around the flagged word, estimated from its position in the subtitle line; off mutes the whole line
 - **Extra Custom Blocked Words** — comma-separated words/phrases to also mute
 - **Test Profanity Filter** — the litmus test above

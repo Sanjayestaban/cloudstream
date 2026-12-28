@@ -22,6 +22,9 @@
     <string name="profanity_filter_precise_title">Precise Muting</string>
     <string name="profanity_filter_precise_summary">Mute only around the flagged word (estimated from its position in the subtitle) instead of the whole line</string>
 
+    <string name="profanity_filter_keep_background_title">Keep Background Audio</string>
+    <string name="profanity_filter_keep_background_summary">Remove only the dialogue (center channel) while muting, keeping music and effects. Applies from next playback</string>
+
     <string name="profanity_filter_test_url_title">Custom Test Video Link</string>
     <string name="profanity_filter_test_url_dialog_message">Paste a YouTube or direct video link to use as the litmus test (needs an extractor/subtitles to filter)</string>
     <string name="profanity_filter_test_link_title">Play Custom Test Link</string>

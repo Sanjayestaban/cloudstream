@@ -1315,6 +1315,19 @@ class CS3IPlayer : IPlayer {
                         null
                     }
 
+                    // Profanity filter dialogue suppression (keep background audio):
+                    // only insert the processor when the filter and the option are on.
+                    val profanityPrefs = androidx.preference.PreferenceManager
+                        .getDefaultSharedPreferences(context)
+                    val dialogueSuppressor = if (
+                        profanityPrefs.getBoolean("profanity_filter_enabled", true) &&
+                        profanityPrefs.getBoolean("profanity_filter_keep_background", true)
+                    ) {
+                        com.lagradost.cloudstream3.ui.player.profanityfilter.DialogueSuppressorProcessor()
+                    } else {
+                        null
+                    }
+
                     val audioDecoding = when (settings.player.audioSoftwareDecoding.get()) {
                         SoftwareDecoding.Automatic -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
                         SoftwareDecoding.Hardware -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF
@@ -1341,6 +1354,7 @@ class CS3IPlayer : IPlayer {
                             CustomRenderersFactory(
                                 context,
                                 compressor,
+                                extraAudioProcessors = listOfNotNull(dialogueSuppressor),
                                 audioDecoding = audioDecoding,
                                 videoDecoding = videoDecoding
                             ).apply {
@@ -1348,7 +1362,8 @@ class CS3IPlayer : IPlayer {
                             }
                         } else {
                             val activeCompressor = compressor
-                            if (activeCompressor == null) {
+                            val processors = listOfNotNull<AudioProcessor>(activeCompressor, dialogueSuppressor)
+                            if (processors.isEmpty()) {
                                 // no nextlib = EXTENSION_RENDERER_MODE_OFF, no compressor = fully default sink
                                 DefaultRenderersFactory(context)
                             } else {
@@ -1363,7 +1378,7 @@ class CS3IPlayer : IPlayer {
                                         .setEnableAudioOutputPlaybackParameters(
                                             enableAudioTrackPlaybackParams
                                         )
-                                        .setAudioProcessors(arrayOf<AudioProcessor>(activeCompressor))
+                                        .setAudioProcessors(processors.toTypedArray())
                                         .build()
                                 }
                             }

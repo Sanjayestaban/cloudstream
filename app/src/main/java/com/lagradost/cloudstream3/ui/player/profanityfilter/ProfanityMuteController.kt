@@ -53,6 +53,8 @@ class ProfanityMuteController(
 
     @Volatile
     private var hideSubtitles: Boolean = false
+    private var keepBackground: Boolean = true
+    private var mutedViaVolume: Boolean = false
 
     /**
      * CloudStream's subtitle offset: cues are displayed at (cueTime - offset), so a
@@ -174,6 +176,7 @@ class ProfanityMuteController(
         val config = ProfanityDictionary.loadConfig(context)
         isFilterEnabled = config.enabled
         hideSubtitles = config.enabled && config.hideSubtitles
+        keepBackground = config.keepBackground
         if (!isFilterEnabled) {
             stopPolling()
             restoreVolumeIfMuted()
@@ -298,22 +301,34 @@ class ProfanityMuteController(
         }
         val shouldMute = isInMuteInterval(positionMs, muteIntervals)
         if (shouldMute && !isCurrentlyMuted) {
-            // Capture the exact pre-mute volume only when transitioning unmuted -> muted.
-            savedVolume = activePlayer.volume
-            activePlayer.volume = 0f
+            if (keepBackground) {
+                // Remove dialogue only; music/effects keep playing.
+                DialogueSuppressor.active = true
+            } else {
+                // Capture the exact pre-mute volume only when transitioning unmuted -> muted.
+                savedVolume = activePlayer.volume
+                activePlayer.volume = 0f
+                mutedViaVolume = true
+            }
             isCurrentlyMuted = true
         } else if (!shouldMute && isCurrentlyMuted) {
-            activePlayer.volume = savedVolume
+            DialogueSuppressor.active = false
+            if (mutedViaVolume) {
+                activePlayer.volume = savedVolume
+                mutedViaVolume = false
+            }
             isCurrentlyMuted = false
         }
     }
 
     private fun restoreVolumeIfMuted() {
+        DialogueSuppressor.active = false
         val activePlayer = player
         if (isCurrentlyMuted) {
-            if (activePlayer != null) {
+            if (activePlayer != null && mutedViaVolume) {
                 activePlayer.volume = savedVolume
             }
+            mutedViaVolume = false
             isCurrentlyMuted = false
         }
     }

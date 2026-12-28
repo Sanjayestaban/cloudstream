@@ -23,6 +23,7 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
 open class CustomRenderersFactory(
     context: Context,
     private val compressor: DynamicRangeCompressor? = null,
+    private val extraAudioProcessors: List<AudioProcessor> = emptyList(),
     private val videoDecoding : @ExtensionRendererMode Int,
     private val audioDecoding : @ExtensionRendererMode Int,
 ) : DefaultRenderersFactory(context) {
@@ -93,17 +94,19 @@ open class CustomRenderersFactory(
         enableFloatOutput: Boolean,
         enableAudioTrackPlaybackParams: Boolean
     ): AudioSink? {
-        val activeCompressor = compressor
-            ?: return super.buildAudioSink(
+        val processors = listOfNotNull<AudioProcessor>(compressor) + extraAudioProcessors
+        if (processors.isEmpty()) {
+            return super.buildAudioSink(
                 context,
                 enableFloatOutput,
                 enableAudioTrackPlaybackParams
             )
+        }
 
         return DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
-            .setAudioProcessors(arrayOf<AudioProcessor>(activeCompressor))
+            .setAudioProcessors(processors.toTypedArray())
             .build()
     }
 

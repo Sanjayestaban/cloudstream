@@ -144,6 +144,13 @@ object SettingsPlayerScreen : SearchableSettings {
                         icon = painterResource(R.drawable.ic_outline_subtitles_24),
                         enabled = profanityFilterEnabled,
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.profanityFilterKeepBackground,
+                        title = stringResource(R.string.profanity_filter_keep_background_title),
+                        subtitle = stringResource(R.string.profanity_filter_keep_background_summary),
+                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                        enabled = profanityFilterEnabled,
+                    ),
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(R.string.profanity_filter_test_title),
                         subtitle = stringResource(R.string.profanity_filter_test_summary),
