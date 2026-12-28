@@ -51,13 +51,37 @@ object ProfanityFilterTestPlayer {
      */
     fun playLink(activity: Activity, url: String) {
         if (url.isBlank()) return
+        val normalized = normalizeVideoUrl(url)
         activity.navigate(
             R.id.global_to_navigation_player,
             GeneratorPlayer.newInstance(
-                LinkGenerator(listOf(BasicLink(url.trim())), id = TEST_ID),
+                LinkGenerator(listOf(BasicLink(normalized)), id = TEST_ID),
                 0
             )
         )
+    }
+
+    /**
+     * Normalizes share links into the form extractors expect:
+     * youtu.be/ID?si=... -> youtube.com/watch?v=ID
+     */
+    internal fun normalizeVideoUrl(raw: String): String {
+        val url = raw.trim()
+        val patterns = listOf(
+            // youtu.be/ID share links
+            Regex("""(?:https?://)?(?:www\.)?youtu\.be/([A-Za-z0-9_-]{6,})"""),
+            // youtube.com/shorts/ID, /live/ID, /embed/ID, /v/ID
+            Regex("""youtube\.com/(?:shorts|live|embed|v)/([A-Za-z0-9_-]{6,})"""),
+            // youtube.com/watch?v=ID (also music.youtube.com, m.youtube.com)
+            Regex("""youtube\.com/watch\?[^#]*v=([A-Za-z0-9_-]{6,})""")
+        )
+        for (pattern in patterns) {
+            val match = pattern.find(url)
+            if (match != null) {
+                return "https://www.youtube.com/watch?v=${match.groupValues[1]}"
+            }
+        }
+        return url
     }
 
     private fun extractBase64Asset(activity: Activity, assetName: String, target: File): File {

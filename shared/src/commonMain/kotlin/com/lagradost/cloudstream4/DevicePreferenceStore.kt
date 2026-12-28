@@ -216,7 +216,7 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val profanityFilterPreciseMuting = preferences.getBoolean("profanity_filter_precise_muting", true)
     val profanityFilterKeepBackground = preferences.getBoolean("profanity_filter_keep_background", true)
     val profanityFilterDubReplacements = preferences.getBoolean("profanity_filter_dub_replacements", true)
-    val profanityFilterTestUrl = preferences.getString("profanity_filter_test_url", "https://www.youtube.com/watch?v=sv9XNFpRdhg")
+    val profanityFilterTestUrl = preferences.getString("profanity_filter_test_url", "https://www.youtube.com/watch?v=IGQGkViR5k4")
     val profanityFilterCustomWords = preferences.getString("profanity_filter_custom_words", "")
 }
 
