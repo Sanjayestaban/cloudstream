@@ -207,6 +207,13 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val tvSeekOnTime = preferences.getInt("android_tv_interface_on_seek_key", 10)
     val tvSeekOffTime = preferences.getInt("android_tv_interface_off_seek_key", 10)
     val tunneledPlayback = preferences.getBoolean("player_tunneled_playback", false)
+    /** Profanity filter (fork feature), keys shared with ProfanityDictionary */
+    val profanityFilterEnabled = preferences.getBoolean("profanity_filter_enabled", true)
+    val profanityFilterTier1Strong = preferences.getBoolean("profanity_filter_tier1_strong", true)
+    val profanityFilterTier2Moderate = preferences.getBoolean("profanity_filter_tier2_moderate", true)
+    val profanityFilterTier3Mild = preferences.getBoolean("profanity_filter_tier3_mild", false)
+    val profanityFilterHideSubtitles = preferences.getBoolean("profanity_filter_hide_subtitles", false)
+    val profanityFilterCustomWords = preferences.getString("profanity_filter_custom_words", "")
 }
 
 class GeneralPreferences(preferences: PreferenceStore) {

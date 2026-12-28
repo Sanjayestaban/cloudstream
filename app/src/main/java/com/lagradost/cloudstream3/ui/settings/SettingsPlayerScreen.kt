@@ -66,6 +66,7 @@ object SettingsPlayerScreen : SearchableSettings {
         }
 
         val autoSkipEnabled by settings.player.autoSkipEnabled.collectAsState()
+        val profanityFilterEnabled by settings.player.profanityFilterEnabled.collectAsState()
 
         return persistentListOf(
             Preference.PreferenceGroup(
@@ -90,6 +91,51 @@ object SettingsPlayerScreen : SearchableSettings {
                         title = stringResource(R.string.libass_subtitles_settings),
                         subtitle = stringResource(R.string.libass_subtitles_settings_des),
                         icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
+                title = stringResource(R.string.profanity_filter_category_title),
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.profanityFilterEnabled,
+                        title = stringResource(R.string.profanity_filter_enabled_title),
+                        subtitle = stringResource(R.string.profanity_filter_enabled_summary),
+                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.profanityFilterTier1Strong,
+                        title = stringResource(R.string.profanity_filter_tier1_title),
+                        subtitle = stringResource(R.string.profanity_filter_tier1_summary),
+                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                        enabled = profanityFilterEnabled,
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.profanityFilterTier2Moderate,
+                        title = stringResource(R.string.profanity_filter_tier2_title),
+                        subtitle = stringResource(R.string.profanity_filter_tier2_summary),
+                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                        enabled = profanityFilterEnabled,
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.profanityFilterTier3Mild,
+                        title = stringResource(R.string.profanity_filter_tier3_title),
+                        subtitle = stringResource(R.string.profanity_filter_tier3_summary),
+                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                        enabled = profanityFilterEnabled,
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.profanityFilterHideSubtitles,
+                        title = stringResource(R.string.profanity_filter_hide_subtitles_title),
+                        subtitle = stringResource(R.string.profanity_filter_hide_subtitles_summary),
+                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                        enabled = profanityFilterEnabled,
+                    ),
+                    Preference.PreferenceItem.EditTextPreference(
+                        preference = settings.player.profanityFilterCustomWords,
+                        title = stringResource(R.string.profanity_filter_custom_words_title),
+                        subtitle = stringResource(R.string.profanity_filter_custom_words_dialog_message) + "\n%s",
+                        enabled = profanityFilterEnabled,
                     ),
                 ),
             ),
