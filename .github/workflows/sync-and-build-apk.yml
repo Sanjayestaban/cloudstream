@@ -111,3 +111,21 @@ jobs:
           path: app/build/outputs/apk/prerelease/debug/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish APK to GitHub Release
+        # Public download link (artifacts require a GitHub sign-in).
+        # A single rolling "latest" release is updated on every build.
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: CloudStream Profanity Filter (latest build)
+          body: |
+            CloudStream fork with automatic profanity muting from subtitles.
+
+            Install the APK, then run the 30-second litmus test:
+            Settings -> Player -> Profanity Filter -> Test Profanity Filter.
+            Strong and moderate lines should be muted, the rest audible.
+
+            Details: PROFANITY_FILTER.md in this repository.
+          files: app/build/outputs/apk/prerelease/debug/*.apk
+          fail_on_unmatched_files: true
