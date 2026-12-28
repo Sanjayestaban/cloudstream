@@ -1,27 +1,43 @@
-# CloudStream
+# CloudStream — Profanity Filter Fork 🔇
 
-> ## 🔇 This fork: Profanity Filter
->
-> This fork adds one feature to upstream CloudStream: **automatic profanity
-> muting**. It reads the selected subtitle track, flags cues containing
-> blocked words, and silences the audio for those cues. Three tiers
-> (strong / moderate / mild), custom blocked words, and an option to hide
-> captions while filtering — all under **Settings → Player → Profanity
-> Filter**.
->
-> **Skeptical? Run the 30-second litmus test:** tap **Test Profanity
-> Filter** in those settings. A bundled clip plays six labeled lines;
-> the strong and moderate lines should be muted, the rest audible.
-> Details and limitations: [PROFANITY_FILTER.md](PROFANITY_FILTER.md)
->
-> Everything else is upstream CloudStream, synced weekly. Extension
-> repositories, backup/restore, and playback work as usual. Builds are
-> produced by GitHub Actions (see the Actions tab for the latest APK).
+A fork of [CloudStream](https://github.com/recloudstream/cloudstream) with
+one added feature: **automatic profanity muting**.
+
+It reads the selected subtitle track, flags cues containing blocked words,
+and silences the audio for those cues (plus ~250 ms on each side). Three
+tiers (strong / moderate / mild), custom blocked words, and an option to
+hide captions while filtering — all under
+**Settings → Player → Profanity Filter**.
+
+## Skeptical? Run the 30-second litmus test
+
+Tap **Test Profanity Filter** in those settings. A bundled clip plays six
+labeled lines with subtitles: the strong and moderate lines should be
+muted, the clean, mild, and false-positive-check lines audible. No movie,
+no network, no trust required. Details and limitations:
+[PROFANITY_FILTER.md](PROFANITY_FILTER.md)
+
+## Download
+
+Builds are produced by GitHub Actions: open the **Actions** tab, pick the
+latest successful **Sync Upstream & Build APK** run, and download the
+`cloudstream-profanity-filter-apk` artifact. (The upstream download button
+that used to be here pointed at the original app without the filter, so it
+was removed.)
+
+## What's different from upstream?
+
+Only the profanity filter: a `profanityfilter/` player package, its
+settings section and test clip, a bundled word list, and a weekly
+upstream-sync workflow. Everything else — extension repositories,
+backup/restore, playback — is upstream CloudStream, synced weekly.
+
+---
+
+*The rest of this page is the upstream CloudStream README, kept for
+reference.*
 
 **⚠️ Warning: By default, this app doesn't provide any video sources; you have to install extensions to add functionality to the app.**
-<p align="left"><a href="https://github.com/recloudstream/cloudstream/releases/download/pre-release/app-prerelease-release.apk"><img src=".github/images/download-cloudstream-pre.png" alt="Download Cloudstream Pre-Release" width=430/></a></p>
-
-[![Discord](https://invidget.switchblade.xyz/5Hus6fM)](https://discord.gg/5Hus6fM)
 
 
 ## Table of Contents: 
