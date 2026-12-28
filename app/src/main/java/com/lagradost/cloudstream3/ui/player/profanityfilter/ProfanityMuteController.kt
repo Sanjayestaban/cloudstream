@@ -319,7 +319,10 @@ class ProfanityMuteController(
             isCurrentlyMuted = true
             if (dubReplacements) {
                 val player = dubPlayer ?: DubPlayer(context).also { dubPlayer = it }
-                player.playRandom(activeInterval?.dubForm ?: "base")
+                player.playRandom(
+                    activeInterval?.dubForm ?: "base",
+                    activeInterval?.let { it.endMs - it.startMs } ?: 0L
+                )
             }
         } else if (!shouldMute && isCurrentlyMuted) {
             DialogueSuppressor.active = false

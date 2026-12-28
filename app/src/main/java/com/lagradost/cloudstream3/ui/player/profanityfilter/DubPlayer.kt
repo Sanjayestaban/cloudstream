@@ -22,6 +22,7 @@ class DubPlayer(context: Context) {
     private var soundPool: SoundPool? = null
     private val soundIds = ArrayList<Int>()
     private val soundForms = ArrayList<String>()
+    private val soundDurationsMs = ArrayList<Long>()
     private var lastPlayedIndex = -1
     private var prepared = false
 
@@ -29,7 +30,7 @@ class DubPlayer(context: Context) {
         if (prepared) return
         prepared = true
         try {
-            val dir = File(appContext.cacheDir, "profanity-filter-dubs-v3")
+            val dir = File(appContext.cacheDir, "profanity-filter-dubs-v4")
             if (!dir.exists() || (dir.listFiles()?.isEmpty() != false)) {
                 dir.mkdirs()
                 val encoded = appContext.assets.open(ASSET_NAME)
@@ -60,8 +61,11 @@ class DubPlayer(context: Context) {
                 ?.sortedBy { it.name }
                 ?.forEach { file ->
                     soundIds.add(pool.load(file.absolutePath, 1))
+                    soundDurationsMs.add(durationOf(file))
                     soundForms.add(
                         when {
+                            "_longing" in file.name -> "longing"
+                            "_long" in file.name -> "long"
                             "_ing" in file.name -> "ing"
                             "_ed" in file.name -> "ed"
                             "_er" in file.name -> "er"
@@ -74,7 +78,7 @@ class DubPlayer(context: Context) {
         }
     }
 
-    fun playRandom(form: String = "base") {
+    fun playRandom(form: String = "base", windowMs: Long = 0L) {
         prepare()
         val pool = soundPool ?: return
         if (soundIds.isEmpty()) return
@@ -88,7 +92,16 @@ class DubPlayer(context: Context) {
             index = candidates[(candidates.indexOf(index) + 1) % candidates.size]
         }
         lastPlayedIndex = index
-        val rate = 0.92f + Random.nextFloat() * 0.16f
+        // Time-warp the dub to roughly fill the mute window (lip-sync lock),
+        // clamped so it never sounds chipmunk/slow-motion, plus slight
+        // random pitch wobble for variety.
+        val clipMs = soundDurationsMs.getOrElse(index) { 0L }
+        val warp = if (windowMs > 0L && clipMs > 0L) {
+            (clipMs.toFloat() / windowMs.toFloat()).coerceIn(0.7f, 1.6f)
+        } else {
+            1f
+        }
+        val rate = (warp * (0.97f + Random.nextFloat() * 0.06f)).coerceIn(0.5f, 2f)
         pool.play(soundIds[index], 1f, 1f, 1, 0, rate)
     }
 
@@ -97,7 +110,20 @@ class DubPlayer(context: Context) {
         soundPool = null
         soundIds.clear()
         soundForms.clear()
+        soundDurationsMs.clear()
         prepared = false
+    }
+
+    private fun durationOf(file: File): Long = try {
+        val retriever = android.media.MediaMetadataRetriever()
+        retriever.setDataSource(file.absolutePath)
+        val duration = retriever
+            .extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+            ?.toLongOrNull() ?: 0L
+        retriever.release()
+        duration
+    } catch (e: Exception) {
+        0L
     }
 
     companion object {

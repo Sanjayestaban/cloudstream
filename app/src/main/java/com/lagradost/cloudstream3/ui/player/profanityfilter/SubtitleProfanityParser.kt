@@ -30,6 +30,9 @@ object SubtitleProfanityParser {
     private fun dubFormOf(matchedText: String): String {
         val word = matchedText.lowercase().trim().split(Regex("\\s+")).last()
         return when {
+            // Long words (motherfucker) get viseme-matched multi-syllable dubs.
+            word.length >= 10 && word.endsWith("ing") -> "longing"
+            word.length >= 10 -> "long"
             word.endsWith("ing") -> "ing"
             word.endsWith("ed") -> "ed"
             word.endsWith("ers") || word.endsWith("er") -> "er"
