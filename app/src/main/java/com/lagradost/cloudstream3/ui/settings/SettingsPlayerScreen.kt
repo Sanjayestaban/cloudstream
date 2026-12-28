@@ -154,6 +154,25 @@ object SettingsPlayerScreen : SearchableSettings {
                             }
                         },
                     ),
+                    Preference.PreferenceItem.EditTextPreference(
+                        preference = settings.player.profanityFilterTestUrl,
+                        title = stringResource(R.string.profanity_filter_test_url_title),
+                        subtitle = stringResource(R.string.profanity_filter_test_url_dialog_message) + "\n%s",
+                        enabled = profanityFilterEnabled,
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.profanity_filter_test_link_title),
+                        subtitle = stringResource(R.string.profanity_filter_test_link_summary),
+                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                        onClick = {
+                            activity?.let { act ->
+                                val url = androidx.preference.PreferenceManager
+                                    .getDefaultSharedPreferences(act)
+                                    .getString("profanity_filter_test_url", "") ?: ""
+                                com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityFilterTestPlayer.playLink(act, url)
+                            }
+                        },
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

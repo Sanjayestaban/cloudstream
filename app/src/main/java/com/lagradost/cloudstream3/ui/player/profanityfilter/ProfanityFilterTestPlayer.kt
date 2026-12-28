@@ -3,7 +3,9 @@ package com.lagradost.cloudstream3.ui.player.profanityfilter
 import android.app.Activity
 import android.net.Uri
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.ui.player.BasicLink
 import com.lagradost.cloudstream3.ui.player.ExtractorUri
+import com.lagradost.cloudstream3.ui.player.LinkGenerator
 import com.lagradost.cloudstream3.ui.player.GeneratorPlayer
 import com.lagradost.cloudstream3.ui.player.NoVideoGenerator
 import com.lagradost.cloudstream3.ui.player.SubtitleData
@@ -36,6 +38,23 @@ object ProfanityFilterTestPlayer {
             R.id.global_to_navigation_player,
             GeneratorPlayer.newInstance(
                 TestGenerator(video, subtitles),
+                0
+            )
+        )
+    }
+
+    /**
+     * Plays a user-supplied video link (YouTube, direct MP4/HLS, or any site
+     * an installed extractor handles) as the litmus test instead of the
+     * bundled clip. Filtering depends on the extractor providing a subtitle
+     * track for the link.
+     */
+    fun playLink(activity: Activity, url: String) {
+        if (url.isBlank()) return
+        activity.navigate(
+            R.id.global_to_navigation_player,
+            GeneratorPlayer.newInstance(
+                LinkGenerator(listOf(BasicLink(url.trim())), id = TEST_ID),
                 0
             )
         )
