@@ -66,7 +66,24 @@ object ProfanityFilterTestPlayer {
      * youtu.be/ID?si=... -> youtube.com/watch?v=ID
      */
     internal fun normalizeVideoUrl(raw: String): String {
-        val url = raw.trim()
+        var url = raw.trim()
+        // CloudStream share links: csredirect?redirectto=csshare:BASE64?BASE64
+        // where the second part decodes to the real video URL.
+        if ("csshare" in url) {
+            try {
+                val decoded = java.net.URLDecoder.decode(url, "UTF-8")
+                val payload = decoded.substringAfter("csshare:", "")
+                val encodedUrl = payload.substringAfter("?", "")
+                if (encodedUrl.isNotEmpty()) {
+                    url = String(
+                        android.util.Base64.decode(encodedUrl, android.util.Base64.DEFAULT),
+                        Charsets.UTF_8
+                    )
+                }
+            } catch (e: Exception) {
+                // Fall through with the original URL.
+            }
+        }
         val patterns = listOf(
             // youtu.be/ID share links
             Regex("""(?:https?://)?(?:www\.)?youtu\.be/([A-Za-z0-9_-]{6,})"""),
