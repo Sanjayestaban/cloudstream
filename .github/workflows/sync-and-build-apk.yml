@@ -1,0 +1,105 @@
+name: Sync Upstream & Build APK
+
+on:
+  schedule:
+    # Weekly sync & build every Monday at 06:00 UTC
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+  push:
+    branches:
+      - master
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  sync-upstream:
+    name: Sync with recloudstream/cloudstream
+    runs-on: ubuntu-latest
+    # Skip upstream sync when running directly on the upstream repository
+    if: github.repository != 'recloudstream/cloudstream'
+    outputs:
+      sync_status: ${{ steps.merge.outputs.status }}
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fetch and safely merge upstream
+        id: merge
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          BRANCH="${GITHUB_REF_NAME}"
+          git remote add upstream https://github.com/recloudstream/cloudstream.git || true
+          git fetch upstream master
+
+          # Skip merge if already up to date with upstream/master
+          if git merge-base --is-ancestor upstream/master HEAD; then
+            echo "Already up to date with upstream/master."
+            echo "status=up_to_date" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Attempt a safe merge that never overwrites custom overlay or CI workflow files
+          if git merge --no-commit --no-ff upstream/master; then
+            # Ensure our workflow file stays intact if upstream modified .github/workflows/
+            if [ -f ".github/workflows/sync-and-build-apk.yml" ]; then
+              git checkout HEAD -- .github/workflows/sync-and-build-apk.yml || true
+            fi
+            git commit -m "chore: sync upstream recloudstream/cloudstream"
+            git push origin "HEAD:${BRANCH}"
+            echo "status=merged" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Upstream merge had conflicts. Aborting merge to keep your fork safe; resolve conflicts manually before the next sync."
+            git merge --abort || true
+            echo "status=conflict" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+  build-apk:
+    name: Build CloudStream Debug APK
+    runs-on: ubuntu-latest
+    needs: sync-upstream
+    if: always() && (needs.sync-upstream.result == 'success' || needs.sync-upstream.result == 'skipped')
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Branch tip, not the triggering SHA, so a sync merge pushed by the
+          # previous job is included in the APK.
+          ref: ${{ github.ref_name }}
+
+      - name: Set up JDK 17
+        # Matches upstream CI (pull_request.yml / prerelease.yml) on Gradle 9.9.3.
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run unit tests
+        run: ./gradlew --no-daemon :app:testPrereleaseDebugUnitTest
+
+      - name: Build Prerelease Debug APK
+        # Matches upstream pull_request.yml flavor/build type.
+        # To build the Stable flavor instead, swap with: :app:assembleStableDebug
+        run: ./gradlew --no-daemon :app:assemblePrereleaseDebug
+
+      - name: Upload compiled APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudstream-profanity-filter-apk
+          path: app/build/outputs/apk/prerelease/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
