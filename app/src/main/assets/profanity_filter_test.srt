@@ -15,10 +15,10 @@ Line three. This shitty sentence should also be muted.
 Line four. This damn sentence is mild. You should hear it unless mild muting is on.
 
 5
-00:00:25,880 --> 00:00:31,440
-Line five. The classic assistant from Scunthorpe should not be muted.
+00:00:25,880 --> 00:00:32,480
+Line five. The classic assistant from Scunthorpe works at night and should not be muted.
 
 6
-00:00:32,640 --> 00:00:39,480
+00:00:33,680 --> 00:00:40,520
 Line six. That is the end of the test. If lines two and three were silent, the filter works.
 

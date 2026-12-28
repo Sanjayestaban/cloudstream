@@ -17,7 +17,7 @@ Captions can stay visible or be hidden while filtering.
    | 2 | Strong profanity | **Muted** |
    | 3 | Moderate profanity | **Muted** |
    | 4 | Mild profanity | Audible (muted only if Mild is on) |
-   | 5 | "classic assistant from Scunthorpe" | Audible (false-positive check) |
+   | 5 | "classic assistant from Scunthorpe works at night" | Audible (false-positive check) |
    | 6 | Clean sentence | Audible |
 
 If lines 2 and 3 are silent while their subtitles show, the filter works

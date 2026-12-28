@@ -20,7 +20,7 @@ class ProfanityFilterTest {
     @Test
     fun `whole word matching avoids innocent substrings`() {
         val regex = regex()
-        assertFalse(regex.containsMatchIn("classic analysis assistant scunthorpe"))
+        assertFalse(regex.containsMatchIn("classic analysis assistant scunthorpe night grape hello title"))
         assertFalse(regex.containsMatchIn("muffin japan hello title"))
         assertTrue(regex.containsMatchIn("What the fuck is that"))
         assertTrue(regex.containsMatchIn("fucking hell")) // tier1 root + -ing
