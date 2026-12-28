@@ -28,7 +28,7 @@ class DubPlayer(context: Context) {
         if (prepared) return
         prepared = true
         try {
-            val dir = File(appContext.cacheDir, "profanity-filter-dubs")
+            val dir = File(appContext.cacheDir, "profanity-filter-dubs-v2")
             if (!dir.exists() || (dir.listFiles()?.isEmpty() != false)) {
                 dir.mkdirs()
                 val encoded = appContext.assets.open(ASSET_NAME)
