@@ -14,13 +14,13 @@ Captions can stay visible or be hidden while filtering.
    | Line | Content | Default settings |
    |------|---------|------------------|
    | 1 | Clean sentence | Audible |
-   | 2 | Strong profanity | **Muted** |
-   | 3 | Moderate profanity | **Muted** |
+   | 2 | Strong profanity | **Muted around the word** |
+   | 3 | Moderate profanity | **Muted around the word** |
    | 4 | Mild profanity | Audible (muted only if Mild is on) |
    | 5 | "classic assistant from Scunthorpe works at night" | Audible (false-positive check) |
    | 6 | Clean sentence | Audible |
 
-If lines 2 and 3 are silent while their subtitles show, the filter works
+If the swear words in lines 2 and 3 are silenced while their subtitles show, the filter works
 with your current settings. Toggle tiers and re-run the test to hear the
 difference before starting a movie.
 
@@ -31,6 +31,7 @@ difference before starting a movie.
 - **Mute Moderate Profanity** (on) — moderate profanity and crude terms
 - **Mute Mild Profanity** (off) — mild PG-13 words
 - **Hide Subtitles While Filtering** (off) — captions hidden, muting continues
+- **Precise Muting** (on) — mute only around the flagged word, estimated from its position in the subtitle line; off mutes the whole line
 - **Extra Custom Blocked Words** — comma-separated words/phrases to also mute
 - **Test Profanity Filter** — the litmus test above
 
@@ -38,7 +39,10 @@ difference before starting a movie.
 
 - Only external/downloaded subtitle tracks can be filtered. Streams whose
   subtitles are embedded in the video file itself will not mute.
-- The whole flagged subtitle cue is muted (plus ~250 ms each side), so a
-  long cue means a few seconds of silence. Subtitle files have no
-  word-level timing.
+- Subtitle files have no word-level timing. Precise Muting estimates the
+  word's position inside its cue and pads generously, so it may clip a
+  neighboring word or, rarely, let an edge through. Turn it off to mute
+  the whole flagged line instead.
+- SDH sound descriptions like `[cursing]` or `[door slams]` are ignored;
+  only spoken dialogue is scanned.
 - Settings changed mid-playback apply on the next subtitle load.

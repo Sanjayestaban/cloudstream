@@ -29,6 +29,11 @@ object SubtitleProfanityParser {
     private val ASS_TAG_REGEX = Regex("\\{[^}]*\\}")
     private val ASS_NEWLINE_REGEX = Regex("\\\\[Nnh]")
     private val WHITESPACE_REGEX = Regex("\\s+")
+    // SDH sound descriptions: [door slams], [cursing], (laughs), ♪ lyrics ♪ markers.
+    // These describe audio, they are not spoken words at that moment.
+    private val SDH_BRACKET_REGEX = Regex("\\[[^\\]]*\\]")
+    private val SDH_PAREN_REGEX = Regex("\\([^)]*\\)")
+    private val MUSIC_NOTE_REGEX = Regex("[♪♫]")
     private val SRT_VTT_TIME_REGEX =
         Regex("""(?:(\d{1,2}):)?(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(?:(\d{1,2}):)?(\d{2}):(\d{2})[,.](\d{1,3})""")
     private val ASS_TIME_REGEX = Regex("""(\d+):(\d{2}):(\d{2})[.:](\d{1,3})""")
@@ -107,13 +112,36 @@ object SubtitleProfanityParser {
     }
 
     /**
+     * Removes SDH sound descriptions (`[door slams]`, `(laughs)`, music notes)
+     * so descriptions like "[cursing]" never trigger a mute on their own.
+     * Parenthesized text is only removed when it looks like a description
+     * (short, no sentence punctuation), so real dialogue in parentheses
+     * is still scanned.
+     */
+    fun stripSdhDescriptions(text: String): String {
+        if (text.isEmpty()) return ""
+        val withoutBrackets = text.replace(SDH_BRACKET_REGEX, " ")
+        val withoutParens = SDH_PAREN_REGEX.replace(withoutBrackets) { match ->
+            val inner = match.value.removeSurrounding("(", ")").trim()
+            val looksLikeDescription = inner.length <= 40 &&
+                !inner.contains('.') && !inner.contains('!') && !inner.contains('?')
+            if (looksLikeDescription) " " else match.value
+        }
+        return withoutParens
+            .replace(MUSIC_NOTE_REGEX, " ")
+            .replace(WHITESPACE_REGEX, " ")
+            .trim()
+    }
+
+    /**
      * Scans parsed [cues] using [profanityRegex], adds [bufferMs] padding before start and after
      * end, and merges overlapping or adjacent mute intervals.
      */
     fun findMuteIntervals(
         cues: List<SubtitleCue>,
         profanityRegex: Regex?,
-        bufferMs: Long = DEFAULT_BUFFER_MS
+        bufferMs: Long = DEFAULT_BUFFER_MS,
+        precise: Boolean = false
     ): List<MuteInterval> {
         if (profanityRegex == null || cues.isEmpty()) return emptyList()
         val safeBuffer = bufferMs.coerceAtLeast(0L)
@@ -121,15 +149,36 @@ object SubtitleProfanityParser {
         val rawMatches = ArrayList<MuteInterval>()
         for (cue in cues) {
             if (cue.endMs <= cue.startMs) continue
-            val cleanText = stripFormattingTags(cue.text)
+            val cleanText = stripSdhDescriptions(stripFormattingTags(cue.text))
             if (cleanText.isEmpty()) continue
-            if (profanityRegex.containsMatchIn(cleanText)) {
+            val matches = profanityRegex.findAll(cleanText).toList()
+            if (matches.isEmpty()) continue
+            val durationMs = cue.endMs - cue.startMs
+            if (!precise || durationMs < MIN_PRECISE_CUE_MS) {
                 rawMatches.add(
                     MuteInterval(
                         startMs = (cue.startMs - safeBuffer).coerceAtLeast(0L),
                         endMs = cue.endMs + safeBuffer
                     )
                 )
+            } else {
+                // Estimate where each flagged word falls inside the cue by its
+                // character position, then pad generously. Subtitles carry no
+                // word timing, so this is an estimate: padding errs on the
+                // side of muting a little extra rather than leaking the word.
+                val padMs = maxOf(safeBuffer, (durationMs * PRECISE_PAD_FRACTION).toLong())
+                for (match in matches) {
+                    val startFraction = match.range.first.toDouble() / cleanText.length
+                    val endFraction = (match.range.last + 1).toDouble() / cleanText.length
+                    val estStart = cue.startMs + (durationMs * startFraction).toLong()
+                    val estEnd = cue.startMs + (durationMs * endFraction).toLong()
+                    rawMatches.add(
+                        MuteInterval(
+                            startMs = (estStart - padMs).coerceAtLeast((cue.startMs - safeBuffer).coerceAtLeast(0L)),
+                            endMs = minOf(estEnd + padMs, cue.endMs + safeBuffer)
+                        )
+                    )
+                }
             }
         }
         return mergeIntervals(rawMatches)
@@ -142,11 +191,12 @@ object SubtitleProfanityParser {
         rawContent: String,
         profanityRegex: Regex?,
         formatHint: SubtitleFormat = SubtitleFormat.AUTO,
-        bufferMs: Long = DEFAULT_BUFFER_MS
+        bufferMs: Long = DEFAULT_BUFFER_MS,
+        precise: Boolean = false
     ): List<MuteInterval> {
         if (profanityRegex == null || rawContent.isBlank()) return emptyList()
         val cues = parse(rawContent, formatHint)
-        return findMuteIntervals(cues, profanityRegex, bufferMs)
+        return findMuteIntervals(cues, profanityRegex, bufferMs, precise)
     }
 
     /**
@@ -281,4 +331,10 @@ object SubtitleProfanityParser {
     }
 
     const val DEFAULT_BUFFER_MS = 250L
+
+    // Precise (estimated word-level) muting only applies to cues at least this
+    // long; shorter cues are muted whole because position estimates on them
+    // are too unreliable.
+    private const val MIN_PRECISE_CUE_MS = 1200L
+    private const val PRECISE_PAD_FRACTION = 0.12
 }

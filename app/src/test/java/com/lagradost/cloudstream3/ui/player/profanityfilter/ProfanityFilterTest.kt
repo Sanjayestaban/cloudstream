@@ -112,6 +112,45 @@ class ProfanityFilterTest {
     }
 
     @Test
+    fun `sdh descriptions do not trigger muting`() {
+        val srt = """
+            1
+            00:00:01,000 --> 00:00:03,000
+            [cursing] [door slams]
+
+            2
+            00:00:04,000 --> 00:00:06,000
+            (laughs) that was funny
+
+            3
+            00:00:07,000 --> 00:00:09,000
+            [gunshot] what the fuck was that
+        """.trimIndent()
+        val intervals = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex())
+        assertEquals(
+            listOf(SubtitleProfanityParser.MuteInterval(6750L, 9250L)),
+            intervals
+        )
+    }
+
+    @Test
+    fun `precise muting narrows to estimated word position`() {
+        val srt = """
+            1
+            00:00:00,000 --> 00:00:10,000
+            I really do not give a fuck about any of that nonsense at all
+        """.trimIndent()
+        val whole = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex())
+        val precise = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex(), precise = true)
+        assertEquals(1, whole.size)
+        assertEquals(1, precise.size)
+        // Precise window is much narrower than the whole cue and sits inside it.
+        assertTrue(precise[0].endMs - precise[0].startMs < (whole[0].endMs - whole[0].startMs) / 2)
+        assertTrue(precise[0].startMs > 1000L)
+        assertTrue(precise[0].endMs < 9000L)
+    }
+
+    @Test
     fun `format hint does not misfire on substrings`() {
         assertEquals(
             SubtitleProfanityParser.SubtitleFormat.AUTO,

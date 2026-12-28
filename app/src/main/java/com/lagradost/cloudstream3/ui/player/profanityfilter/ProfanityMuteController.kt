@@ -232,7 +232,8 @@ class ProfanityMuteController(
                 rawContent = rawText,
                 profanityRegex = regex,
                 formatHint = formatHint,
-                bufferMs = bufferMs
+                bufferMs = bufferMs,
+                precise = config.preciseMuting
             )
             withContext(Dispatchers.Main.immediate) {
                 applyIntervals(intervals)
@@ -264,7 +265,8 @@ class ProfanityMuteController(
                 rawContent = rawContent,
                 profanityRegex = regex,
                 formatHint = formatHint,
-                bufferMs = bufferMs
+                bufferMs = bufferMs,
+                precise = config.preciseMuting
             )
             withContext(Dispatchers.Main.immediate) {
                 applyIntervals(intervals)

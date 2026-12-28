@@ -213,6 +213,7 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val profanityFilterTier2Moderate = preferences.getBoolean("profanity_filter_tier2_moderate", true)
     val profanityFilterTier3Mild = preferences.getBoolean("profanity_filter_tier3_mild", false)
     val profanityFilterHideSubtitles = preferences.getBoolean("profanity_filter_hide_subtitles", false)
+    val profanityFilterPreciseMuting = preferences.getBoolean("profanity_filter_precise_muting", true)
     val profanityFilterCustomWords = preferences.getString("profanity_filter_custom_words", "")
 }
 
