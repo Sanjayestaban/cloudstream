@@ -311,6 +311,16 @@ class LibassSubtitleSupport private constructor(
         }
     }
 
+    /** Hides the rendered ASS overlay (profanity filter's hide-subtitles setting) */
+    @Volatile
+    var isOverlayHidden: Boolean = false
+        set(value) {
+            field = value
+            runOnMain {
+                overlayView?.visibility = if (value) View.GONE else View.VISIBLE
+            }
+        }
+
     /** Where the overlay goes, it is only added once an ASS track is found */
     @Volatile
     private var overlayPlayerView: androidx.media3.ui.PlayerView? = null
@@ -362,6 +372,7 @@ class LibassSubtitleSupport private constructor(
                 )
             )
             overlayView = view
+            view.visibility = if (isOverlayHidden) View.GONE else View.VISIBLE
 
             // Zoom is done by transforming the video surface, so copy that to the subtitles
             val listener = ViewTreeObserver.OnPreDrawListener {

@@ -17,6 +17,7 @@ import androidx.annotation.MainThread
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AlertDialog
 import androidx.core.net.toUri
+import androidx.core.view.isVisible
 import androidx.media3.common.C.TIME_UNSET
 import androidx.media3.common.C.TRACK_TYPE_AUDIO
 import androidx.media3.common.C.TRACK_TYPE_TEXT
@@ -93,6 +94,8 @@ import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.ui.player.CustomDecoder.Companion.fixSubtitleAlignment
 import com.lagradost.cloudstream3.ui.player.live.LiveHelper
 import com.lagradost.cloudstream3.ui.player.live.PREFERRED_LIVE_OFFSET
+import com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityDictionary
+import com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityMuteController
 import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
 import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
@@ -176,6 +179,12 @@ class CS3IPlayer : IPlayer {
         private set
 
     private var lastMuteVolume: Float = 1.0f
+
+    /** Subtitle-based profanity muting, attached in loadExo, released in releasePlayer */
+    private var profanityMuteController: ProfanityMuteController? = null
+
+    /** Subtitles offered for the current stream, for the hide-subtitles English fallback */
+    private var profanityAvailableSubtitles: Set<SubtitleData> = emptySet()
 
     private var currentLink: ExtractorLink? = null
     private var currentDownloadedFile: ExtractorUri? = null
@@ -276,10 +285,65 @@ class CS3IPlayer : IPlayer {
         playerView: androidx.media3.ui.PlayerView? = null
     ) {
         subtitleHelper.initSubtitles(subView, subHolder, style)
+        applyProfanitySubtitleVisibility()
         if (playerView != null) {
             subtitleHelper.exoPlayerView = playerView
             // The player might already exist, move the ASS overlay to the new view
             assSupport?.attachOverlay(playerView)
+        }
+    }
+
+    /** True when captions should stay off screen while the profanity filter reads them */
+    fun shouldHideProfanitySubtitles(): Boolean {
+        profanityMuteController?.let { return it.shouldHideVisualSubtitles() }
+        // Controller is only created in loadExo, which may run after initSubtitles
+        val context = subtitleHelper.subtitleView?.context ?: return false
+        val config = ProfanityDictionary.loadConfig(context)
+        return config.enabled && config.hideSubtitles
+    }
+
+    private fun applyProfanitySubtitleVisibility() {
+        val hide = shouldHideProfanitySubtitles()
+        subtitleHelper.subtitleView?.isVisible = !hide
+        assSupport?.isOverlayHidden = hide
+    }
+
+    private fun SubtitleData.isEnglishForProfanityFilter(): Boolean {
+        val code = languageCode?.lowercase()
+        return code == "en" || code?.startsWith("en-") == true ||
+            code?.startsWith("eng") == true ||
+            originalName.contains("english", ignoreCase = true) ||
+            matchesLanguageCode("en")
+    }
+
+    /**
+     * Feeds the profanity filter the subtitle to parse. Embedded tracks carry a track
+     * id in [SubtitleData.url], not a fetchable URL, so they cannot be parsed; when
+     * subtitles are hidden, fall back to the first external English track so muting
+     * still works with no captions selected or shown.
+     */
+    private fun updateProfanityFilter(subtitle: SubtitleData?) {
+        val controller = profanityMuteController ?: return
+        val config = controller.refreshSettings()
+        applyProfanitySubtitleVisibility()
+        val target = subtitle?.takeIf { it.origin != SubtitleOrigin.EMBEDDED_IN_VIDEO }
+            ?: if (config.enabled && config.hideSubtitles) {
+                (profanityAvailableSubtitles + subtitleHelper.getAllSubtitles())
+                    .firstOrNull {
+                        it.origin != SubtitleOrigin.EMBEDDED_IN_VIDEO &&
+                            it.isEnglishForProfanityFilter()
+                    }
+            } else {
+                null
+            }
+        if (target != null) {
+            controller.loadSubtitleFromUrl(
+                url = target.getFixedUrl(),
+                headers = target.headers,
+                mimeTypeOrName = target.mimeType
+            )
+        } else {
+            controller.clearIntervals()
         }
     }
 
@@ -307,6 +371,7 @@ class CS3IPlayer : IPlayer {
         preview: Boolean,
     ) {
         Log.i(TAG, "loadPlayer")
+        profanityAvailableSubtitles = subtitles
         if (sameEpisode) {
             saveData()
         } else {
@@ -358,6 +423,7 @@ class CS3IPlayer : IPlayer {
 
     override fun setActiveSubtitles(subtitles: Set<SubtitleData>) {
         Log.i(TAG, "setActiveSubtitles ${subtitles.size}")
+        profanityAvailableSubtitles = subtitles
         subtitleHelper.setAllSubtitles(subtitles)
     }
 
@@ -609,6 +675,7 @@ class CS3IPlayer : IPlayer {
     override fun setPreferredSubtitles(subtitle: SubtitleData?): Boolean {
         Log.i(TAG, "setPreferredSubtitles init $subtitle")
         currentSubtitles = subtitle
+        updateProfanityFilter(subtitle)
         val trackSelector = exoPlayer?.trackSelector as? DefaultTrackSelector ?: return false
         // Disable subtitles if null
         if (subtitle == null) {
@@ -652,6 +719,7 @@ class CS3IPlayer : IPlayer {
 
     override fun setSubtitleOffset(offset: Long) {
         currentSubtitleOffset = offset
+        profanityMuteController?.subtitleOffsetMs = offset
         CustomDecoder.subtitleOffset = offset
         if (currentTextRenderer?.state == STATE_ENABLED || currentTextRenderer?.state == STATE_STARTED) {
             exoPlayer?.currentPosition?.also { pos ->
@@ -701,6 +769,9 @@ class CS3IPlayer : IPlayer {
 
     private fun releasePlayer(saveTime: Boolean = true) {
         Log.i(TAG, "releasePlayer")
+        // Before the player is released, so a muted volume is restored on a live player
+        profanityMuteController?.release()
+        profanityMuteController = null
         eventLooperIndex += 1
         if (saveTime)
             updatedTime()
@@ -1086,13 +1157,26 @@ class CS3IPlayer : IPlayer {
                     }
 
                     CSPlayerEvent.ToggleMute -> {
-                        if (volume <= 0) {
+                        // While the profanity filter holds volume at 0, toggle the
+                        // user's underlying volume instead of the player's.
+                        val filter = profanityMuteController
+                        val userVolume =
+                            if (filter?.isMuting == true) filter.volumeBeforeMute else volume
+                        if (userVolume <= 0) {
                             //is muted
-                            volume = lastMuteVolume
+                            if (filter?.isMuting == true) {
+                                filter.setUserVolume(lastMuteVolume)
+                            } else {
+                                volume = lastMuteVolume
+                            }
                         } else {
                             // is not muted
-                            lastMuteVolume = volume
-                            volume = 0f
+                            lastMuteVolume = userVolume
+                            if (filter?.isMuting == true) {
+                                filter.setUserVolume(0f)
+                            } else {
+                                volume = 0f
+                            }
                         }
                     }
 
@@ -1591,6 +1675,14 @@ class CS3IPlayer : IPlayer {
                 onlineSource = onlineSource,
                 tunnelingEnabled = tunnelingEnabled
             )
+
+            profanityMuteController?.release()
+            profanityMuteController =
+                ProfanityMuteController(context.applicationContext).apply {
+                    subtitleOffsetMs = currentSubtitleOffset
+                    exoPlayer?.let { attach(it) }
+                }
+            updateProfanityFilter(currentSubtitles)
 
             event(PlayerAttachedEvent(exoPlayer))
             exoPlayer?.prepare()

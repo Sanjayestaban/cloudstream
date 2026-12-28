@@ -1,0 +1,415 @@
+package com.lagradost.cloudstream3.ui.player.profanityfilter
+
+import android.content.Context
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Monitors Media3 [ExoPlayer] playback position and smoothly mutes audio during flagged
+ * subtitle intervals with configurable lead/trail padding (`bufferMs = 250L`).
+ *
+ * Guarantees:
+ * - Saves exact `player.volume` before muting and restores it immediately after each window,
+ *   when paused/stopped/ended, when disabled, or on [detach]/[release].
+ * - Never overwrites the saved volume with `0f` when seeking between muted intervals.
+ * - Supports silent background subtitle loading even when visual captions are hidden.
+ */
+class ProfanityMuteController(
+    private val context: Context,
+    var bufferMs: Long = SubtitleProfanityParser.DEFAULT_BUFFER_MS,
+    private val pollIntervalMs: Long = DEFAULT_POLL_INTERVAL_MS
+) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var subtitleLoadJob: Job? = null
+
+    private var player: ExoPlayer? = null
+
+    @Volatile
+    private var muteIntervals: List<SubtitleProfanityParser.MuteInterval> = emptyList()
+
+    @Volatile
+    private var isCurrentlyMuted: Boolean = false
+
+    @Volatile
+    private var savedVolume: Float = 1f
+
+    @Volatile
+    private var isFilterEnabled: Boolean = true
+
+    @Volatile
+    private var hideSubtitles: Boolean = false
+
+    /**
+     * CloudStream's subtitle offset: cues are displayed at (cueTime - offset), so a
+     * playback position p shows the cue whose original time is p + offset.
+     */
+    @Volatile
+    var subtitleOffsetMs: Long = 0L
+        set(value) {
+            field = value
+            evaluateNow()
+        }
+
+    /** True while this controller is holding the player volume at 0. */
+    val isMuting: Boolean
+        get() = isCurrentlyMuted
+
+    /** Volume to restore after the current mute window (the user's pre-mute volume). */
+    val volumeBeforeMute: Float
+        get() = savedVolume
+
+    /**
+     * Sets the user's volume without fighting an active mute window: while muting,
+     * only the volume that will be restored afterwards is changed.
+     */
+    fun setUserVolume(volume: Float) {
+        if (isCurrentlyMuted) {
+            savedVolume = volume
+        } else {
+            player?.volume = volume
+        }
+    }
+
+    private val playerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) {
+                evaluateNow()
+                scheduleNextTick()
+            } else {
+                stopPolling()
+                restoreVolumeIfMuted()
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED) {
+                stopPolling()
+                restoreVolumeIfMuted()
+            } else if (playbackState == Player.STATE_READY && player?.isPlaying == true) {
+                evaluateNow()
+                scheduleNextTick()
+            }
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int
+        ) {
+            evaluateNow()
+        }
+    }
+
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            val activePlayer = player ?: return
+            if (!isFilterEnabled || muteIntervals.isEmpty() || !activePlayer.isPlaying) {
+                restoreVolumeIfMuted()
+                return
+            }
+            evaluatePosition(activePlayer, activePlayer.currentPosition + subtitleOffsetMs)
+            mainHandler.postDelayed(this, pollIntervalMs)
+        }
+    }
+
+    /**
+     * Attaches this controller to an active Media3 [ExoPlayer] instance and refreshes preferences.
+     */
+    fun attach(exoPlayer: ExoPlayer) {
+        if (player === exoPlayer) {
+            refreshSettings()
+            return
+        }
+        detach()
+        player = exoPlayer
+        refreshSettings()
+        exoPlayer.addListener(playerListener)
+        if (exoPlayer.isPlaying) {
+            evaluateNow()
+            scheduleNextTick()
+        }
+    }
+
+    /**
+     * Detaches from the current [ExoPlayer], stops polling, cancels in-flight subtitle fetches,
+     * and restores original volume if muted.
+     */
+    fun detach() {
+        stopPolling()
+        subtitleLoadJob?.cancel()
+        subtitleLoadJob = null
+        player?.removeListener(playerListener)
+        restoreVolumeIfMuted()
+        player = null
+    }
+
+    /**
+     * Releases all resources. Call from `CS3IPlayer.releasePlayer()` or fragment `onDestroyView()`.
+     */
+    fun release() {
+        detach()
+        muteIntervals = emptyList()
+        scope.cancel()
+    }
+
+    /**
+     * Re-reads user preferences from SharedPreferences.
+     */
+    fun refreshSettings(): ProfanityDictionary.FilterConfig {
+        val config = ProfanityDictionary.loadConfig(context)
+        isFilterEnabled = config.enabled
+        hideSubtitles = config.enabled && config.hideSubtitles
+        if (!isFilterEnabled) {
+            stopPolling()
+            restoreVolumeIfMuted()
+        } else if (player?.isPlaying == true && muteIntervals.isNotEmpty()) {
+            scheduleNextTick()
+        }
+        return config
+    }
+
+    /**
+     * Returns true when visual subtitles should be suppressed while audio filtering stays active.
+     */
+    fun shouldHideVisualSubtitles(): Boolean = hideSubtitles
+
+    /**
+     * Clears currently loaded mute intervals and restores volume immediately.
+     */
+    fun clearIntervals() {
+        subtitleLoadJob?.cancel()
+        subtitleLoadJob = null
+        muteIntervals = emptyList()
+        stopPolling()
+        restoreVolumeIfMuted()
+    }
+
+    /**
+     * Loads and parses a subtitle file in the background from an `http(s)://` or `file://` URL.
+     * Safe to call even when ExoPlayer's visual subtitle rendering is disabled.
+     */
+    fun loadSubtitleFromUrl(
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+        mimeTypeOrName: String? = null
+    ) {
+        val config = refreshSettings()
+        if (!config.enabled || url.isBlank()) {
+            clearIntervals()
+            return
+        }
+
+        val regex = ProfanityDictionary.buildActiveRegex(context)
+        if (regex == null) {
+            clearIntervals()
+            return
+        }
+
+        val formatHint = SubtitleProfanityParser.formatFromHint(mimeTypeOrName ?: url)
+        subtitleLoadJob?.cancel()
+        subtitleLoadJob = scope.launch {
+            val rawText = runCatching { fetchSubtitleText(url, headers) }
+                .onFailure { Log.w(TAG, "Failed to load subtitle for profanity filter: $url", it) }
+                .getOrNull()
+                ?: return@launch
+
+            val intervals = SubtitleProfanityParser.parseAndFindMuteIntervals(
+                rawContent = rawText,
+                profanityRegex = regex,
+                formatHint = formatHint,
+                bufferMs = bufferMs
+            )
+            withContext(Dispatchers.Main.immediate) {
+                applyIntervals(intervals)
+            }
+        }
+    }
+
+    /**
+     * Directly parses raw subtitle text (e.g., from an in-memory cache or local resource).
+     */
+    fun loadSubtitleFromString(
+        rawContent: String,
+        mimeTypeOrName: String? = null
+    ) {
+        val config = refreshSettings()
+        if (!config.enabled || rawContent.isBlank()) {
+            clearIntervals()
+            return
+        }
+        val regex = ProfanityDictionary.buildActiveRegex(context)
+        if (regex == null) {
+            clearIntervals()
+            return
+        }
+        val formatHint = SubtitleProfanityParser.formatFromHint(mimeTypeOrName)
+        subtitleLoadJob?.cancel()
+        subtitleLoadJob = scope.launch {
+            val intervals = SubtitleProfanityParser.parseAndFindMuteIntervals(
+                rawContent = rawContent,
+                profanityRegex = regex,
+                formatHint = formatHint,
+                bufferMs = bufferMs
+            )
+            withContext(Dispatchers.Main.immediate) {
+                applyIntervals(intervals)
+            }
+        }
+    }
+
+    private fun applyIntervals(intervals: List<SubtitleProfanityParser.MuteInterval>) {
+        muteIntervals = intervals
+        Log.d(TAG, "Loaded ${intervals.size} profanity mute interval(s) (buffer=${bufferMs}ms)")
+        val activePlayer = player ?: return
+        if (isFilterEnabled && intervals.isNotEmpty() && activePlayer.isPlaying) {
+            evaluateNow()
+            scheduleNextTick()
+        } else {
+            restoreVolumeIfMuted()
+        }
+    }
+
+    private fun evaluateNow() {
+        val activePlayer = player ?: return
+        evaluatePosition(activePlayer, activePlayer.currentPosition + subtitleOffsetMs)
+    }
+
+    private fun evaluatePosition(activePlayer: ExoPlayer, positionMs: Long) {
+        if (!isFilterEnabled || muteIntervals.isEmpty()) {
+            restoreVolumeIfMuted()
+            return
+        }
+        val shouldMute = isInMuteInterval(positionMs, muteIntervals)
+        if (shouldMute && !isCurrentlyMuted) {
+            // Capture the exact pre-mute volume only when transitioning unmuted -> muted.
+            savedVolume = activePlayer.volume
+            activePlayer.volume = 0f
+            isCurrentlyMuted = true
+        } else if (!shouldMute && isCurrentlyMuted) {
+            activePlayer.volume = savedVolume
+            isCurrentlyMuted = false
+        }
+    }
+
+    private fun restoreVolumeIfMuted() {
+        val activePlayer = player
+        if (isCurrentlyMuted) {
+            if (activePlayer != null) {
+                activePlayer.volume = savedVolume
+            }
+            isCurrentlyMuted = false
+        }
+    }
+
+    private fun scheduleNextTick() {
+        mainHandler.removeCallbacks(pollRunnable)
+        if (player != null && isFilterEnabled && muteIntervals.isNotEmpty()) {
+            mainHandler.postDelayed(pollRunnable, pollIntervalMs)
+        }
+    }
+
+    private fun stopPolling() {
+        mainHandler.removeCallbacks(pollRunnable)
+    }
+
+    /**
+     * Binary search over sorted, merged [intervals] in O(log n).
+     */
+    private fun isInMuteInterval(
+        positionMs: Long,
+        intervals: List<SubtitleProfanityParser.MuteInterval>
+    ): Boolean {
+        var low = 0
+        var high = intervals.size - 1
+        while (low <= high) {
+            val mid = (low + high) ushr 1
+            val interval = intervals[mid]
+            when {
+                positionMs < interval.startMs -> high = mid - 1
+                positionMs > interval.endMs -> low = mid + 1
+                else -> return true
+            }
+        }
+        return false
+    }
+
+    private fun fetchSubtitleText(url: String, headers: Map<String, String>): String {
+        if (url.startsWith("file://", ignoreCase = true)) {
+            val path = Uri.parse(url).path ?: return ""
+            return File(path).readText(Charsets.UTF_8)
+        }
+        if (url.startsWith("content://", ignoreCase = true)) {
+            return context.contentResolver.openInputStream(Uri.parse(url))
+                ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+        }
+        // Manual redirect loop: HttpURLConnection will not follow http -> https.
+        var currentUrl = url
+        repeat(MAX_REDIRECTS + 1) { attempt ->
+            val connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                instanceFollowRedirects = false
+                requestMethod = "GET"
+                // Many subtitle hosts 403 the default Java user agent.
+                setRequestProperty("User-Agent", DEFAULT_USER_AGENT)
+                setRequestProperty("Accept-Encoding", "gzip")
+                headers.forEach { (k, v) -> setRequestProperty(k, v) }
+            }
+            try {
+                val code = connection.responseCode
+                if (code in 300..399) {
+                    val location = connection.getHeaderField("Location")
+                    if (!location.isNullOrBlank() && attempt < MAX_REDIRECTS) {
+                        currentUrl = URL(URL(currentUrl), location).toString()
+                        return@repeat
+                    }
+                    throw IllegalStateException("HTTP $code fetching subtitle (no Location)")
+                }
+                if (code !in 200..299) {
+                    throw IllegalStateException("HTTP $code fetching subtitle")
+                }
+                val textCharset = connection.contentType
+                    ?.substringAfter("charset=", "")
+                    ?.trim()?.trim('"')
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.let { runCatching { charset(it) }.getOrNull() }
+                    ?: Charsets.UTF_8
+                val stream = if (connection.contentEncoding?.contains("gzip", true) == true) {
+                    java.util.zip.GZIPInputStream(connection.inputStream)
+                } else {
+                    connection.inputStream
+                }
+                return stream.bufferedReader(textCharset).use { it.readText() }
+            } finally {
+                connection.disconnect()
+            }
+        }
+        throw IllegalStateException("Too many redirects fetching subtitle")
+    }
+
+    companion object {
+        private const val TAG = "ProfanityMuteController"
+        private const val DEFAULT_POLL_INTERVAL_MS = 50L
+        private const val CONNECT_TIMEOUT_MS = 8_000
+        private const val READ_TIMEOUT_MS = 10_000
+        private const val MAX_REDIRECTS = 5
+        private const val DEFAULT_USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    }
+}

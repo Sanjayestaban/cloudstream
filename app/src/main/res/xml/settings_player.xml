@@ -62,6 +62,53 @@
     </PreferenceCategory>
 
 
+
+    <PreferenceCategory android:title="@string/profanity_filter_category_title">
+        <SwitchPreference
+            android:icon="@drawable/ic_outline_subtitles_24"
+            android:summary="@string/profanity_filter_enabled_summary"
+            android:title="@string/profanity_filter_enabled_title"
+            app:defaultValue="true"
+            app:key="profanity_filter_enabled" />
+        <SwitchPreference
+            android:dependency="profanity_filter_enabled"
+            android:icon="@drawable/ic_outline_subtitles_24"
+            android:summary="@string/profanity_filter_tier1_summary"
+            android:title="@string/profanity_filter_tier1_title"
+            app:defaultValue="true"
+            app:key="profanity_filter_tier1_strong" />
+        <SwitchPreference
+            android:dependency="profanity_filter_enabled"
+            android:icon="@drawable/ic_outline_subtitles_24"
+            android:summary="@string/profanity_filter_tier2_summary"
+            android:title="@string/profanity_filter_tier2_title"
+            app:defaultValue="true"
+            app:key="profanity_filter_tier2_moderate" />
+        <SwitchPreference
+            android:dependency="profanity_filter_enabled"
+            android:icon="@drawable/ic_outline_subtitles_24"
+            android:summary="@string/profanity_filter_tier3_summary"
+            android:title="@string/profanity_filter_tier3_title"
+            app:defaultValue="false"
+            app:key="profanity_filter_tier3_mild" />
+        <SwitchPreference
+            android:dependency="profanity_filter_enabled"
+            android:icon="@drawable/ic_outline_subtitles_24"
+            android:summary="@string/profanity_filter_hide_subtitles_summary"
+            android:title="@string/profanity_filter_hide_subtitles_title"
+            app:defaultValue="false"
+            app:key="profanity_filter_hide_subtitles" />
+        <EditTextPreference
+            android:dependency="profanity_filter_enabled"
+            android:dialogMessage="@string/profanity_filter_custom_words_dialog_message"
+            android:dialogTitle="@string/profanity_filter_custom_words_title"
+            android:icon="@drawable/ic_outline_subtitles_24"
+            android:title="@string/profanity_filter_custom_words_title"
+            app:defaultValue=""
+            app:key="profanity_filter_custom_words"
+            app:useSimpleSummaryProvider="true" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/pref_category_player_features">
         <Preference
             android:icon="@drawable/ic_baseline_people_24"
