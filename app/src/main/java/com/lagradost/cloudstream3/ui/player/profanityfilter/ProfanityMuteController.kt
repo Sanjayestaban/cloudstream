@@ -304,7 +304,8 @@ class ProfanityMuteController(
             restoreVolumeIfMuted()
             return
         }
-        val shouldMute = isInMuteInterval(positionMs, muteIntervals)
+        val activeInterval = muteIntervals.firstOrNull { positionMs in it.startMs..it.endMs }
+        val shouldMute = activeInterval != null
         if (shouldMute && !isCurrentlyMuted) {
             if (keepBackground) {
                 // Remove dialogue only; music/effects keep playing.
@@ -318,7 +319,7 @@ class ProfanityMuteController(
             isCurrentlyMuted = true
             if (dubReplacements) {
                 val player = dubPlayer ?: DubPlayer(context).also { dubPlayer = it }
-                player.playRandom()
+                player.playRandom(activeInterval?.dubForm ?: "base")
             }
         } else if (!shouldMute && isCurrentlyMuted) {
             DialogueSuppressor.active = false

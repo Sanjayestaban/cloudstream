@@ -22,8 +22,20 @@ object SubtitleProfanityParser {
 
     data class MuteInterval(
         val startMs: Long,
-        val endMs: Long
+        val endMs: Long,
+        /** Grammatical form of the flagged word: base, ing, ed, or er. */
+        val dubForm: String = "base"
     )
+
+    private fun dubFormOf(matchedText: String): String {
+        val word = matchedText.lowercase().trim().split(Regex("\\s+")).last()
+        return when {
+            word.endsWith("ing") -> "ing"
+            word.endsWith("ed") -> "ed"
+            word.endsWith("ers") || word.endsWith("er") -> "er"
+            else -> "base"
+        }
+    }
 
     private val HTML_TAG_REGEX = Regex("<[^>]*>")
     private val ASS_TAG_REGEX = Regex("\\{[^}]*\\}")
@@ -158,7 +170,8 @@ object SubtitleProfanityParser {
                 rawMatches.add(
                     MuteInterval(
                         startMs = (cue.startMs - safeBuffer).coerceAtLeast(0L),
-                        endMs = cue.endMs + safeBuffer
+                        endMs = cue.endMs + safeBuffer,
+                        dubForm = dubFormOf(matches.first().value)
                     )
                 )
             } else {
@@ -175,7 +188,8 @@ object SubtitleProfanityParser {
                     rawMatches.add(
                         MuteInterval(
                             startMs = (estStart - padMs).coerceAtLeast((cue.startMs - safeBuffer).coerceAtLeast(0L)),
-                            endMs = minOf(estEnd + padMs, cue.endMs + safeBuffer)
+                            endMs = minOf(estEnd + padMs, cue.endMs + safeBuffer),
+                            dubForm = dubFormOf(match.value)
                         )
                     )
                 }
@@ -212,7 +226,8 @@ object SubtitleProfanityParser {
             if (next.startMs <= current.endMs) {
                 current = MuteInterval(
                     startMs = current.startMs,
-                    endMs = maxOf(current.endMs, next.endMs)
+                    endMs = maxOf(current.endMs, next.endMs),
+                    dubForm = current.dubForm
                 )
             } else {
                 merged.add(current)

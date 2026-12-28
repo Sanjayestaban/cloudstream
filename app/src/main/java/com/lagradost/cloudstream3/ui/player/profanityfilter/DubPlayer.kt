@@ -21,6 +21,7 @@ class DubPlayer(context: Context) {
     private val appContext = context.applicationContext
     private var soundPool: SoundPool? = null
     private val soundIds = ArrayList<Int>()
+    private val soundForms = ArrayList<String>()
     private var lastPlayedIndex = -1
     private var prepared = false
 
@@ -28,7 +29,7 @@ class DubPlayer(context: Context) {
         if (prepared) return
         prepared = true
         try {
-            val dir = File(appContext.cacheDir, "profanity-filter-dubs-v2")
+            val dir = File(appContext.cacheDir, "profanity-filter-dubs-v3")
             if (!dir.exists() || (dir.listFiles()?.isEmpty() != false)) {
                 dir.mkdirs()
                 val encoded = appContext.assets.open(ASSET_NAME)
@@ -57,19 +58,34 @@ class DubPlayer(context: Context) {
             soundPool = pool
             dir.listFiles { f -> f.extension == "mp3" }
                 ?.sortedBy { it.name }
-                ?.forEach { file -> soundIds.add(pool.load(file.absolutePath, 1)) }
+                ?.forEach { file ->
+                    soundIds.add(pool.load(file.absolutePath, 1))
+                    soundForms.add(
+                        when {
+                            "_ing" in file.name -> "ing"
+                            "_ed" in file.name -> "ed"
+                            "_er" in file.name -> "er"
+                            else -> "base"
+                        }
+                    )
+                }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to prepare dub clips", e)
         }
     }
 
-    fun playRandom() {
+    fun playRandom(form: String = "base") {
         prepare()
         val pool = soundPool ?: return
         if (soundIds.isEmpty()) return
-        var index = Random.nextInt(soundIds.size)
-        if (soundIds.size > 1 && index == lastPlayedIndex) {
-            index = (index + 1) % soundIds.size
+        // Prefer clips matching the flagged word's grammatical form
+        // ("fucking" -> "fudging"), falling back to base exclamations.
+        val candidates = soundIds.indices.filter { soundForms[it] == form }
+            .ifEmpty { soundIds.indices.filter { soundForms[it] == "base" } }
+            .ifEmpty { soundIds.indices.toList() }
+        var index = candidates[Random.nextInt(candidates.size)]
+        if (candidates.size > 1 && index == lastPlayedIndex) {
+            index = candidates[(candidates.indexOf(index) + 1) % candidates.size]
         }
         lastPlayedIndex = index
         val rate = 0.92f + Random.nextFloat() * 0.16f
@@ -80,6 +96,7 @@ class DubPlayer(context: Context) {
         soundPool?.release()
         soundPool = null
         soundIds.clear()
+        soundForms.clear()
         prepared = false
     }
 
