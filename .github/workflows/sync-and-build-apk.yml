@@ -85,6 +85,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Restore debug signing keystore
+        # Keep the same debug signing key across builds so new APKs install
+        # over old ones instead of failing with a signature mismatch.
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: cloudstream-debug-keystore-v1
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
