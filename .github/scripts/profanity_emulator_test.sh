@@ -112,7 +112,12 @@ fi
 shot "02-after-onboarding"
 
 # --- Navigate Settings -> Player -> Profanity Filter ------------------------
-tap_text "Settings" "nav-settings" || fail "Settings entry not found"
+if ! tap_text "Settings" "nav-settings"; then
+  note "Settings text not found; tapping bottom-right nav corner as fallback"
+  adb shell input tap 972 2280
+  sleep 3
+  dump_ui "03b-after-corner-tap" >/dev/null
+fi
 shot "03-settings"
 tap_text "Player" "nav-player" || fail "Player settings entry not found"
 shot "04-player-settings"

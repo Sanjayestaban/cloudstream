@@ -38,6 +38,15 @@ difference before starting a movie.
 - **Dub Replacement Words** (on) — play a random clean word ("Fudge!", "Shoot!", "Son of a biscuit!") over each mute, TV-edit style
 - **Custom Test Video Link** — paste a YouTube or direct video link (defaults to the Patton opening speech clip) and play it with **Play Custom Test Link** instead of the bundled clip; filtering depends on an installed extractor providing subtitles for that link
 
+## Test videos
+- https://youtu.be/KoB2W_9KFm8 — Every Major Curse Word In The MCU (Kevin W)
+- https://youtu.be/pMf1LHd8gy4 — vocabulary lesson (auto-captions censor/mishear)
+- https://youtu.be/IGQGkViR5k4 — cuss word song (default custom test link)
+- https://youtu.be/XByiHpUvrj0 — History of Swear Words (Netflix trailer, manual en-US captions, widest spread)
+- https://youtu.be/x2WK_eWihdU — Pulp Fiction Ezekiel (Movieclips, manual + ASR)
+- https://youtu.be/kyBH5oNQOS0 — Carlin (ASR only)
+- Every Swear In Deadpool | Swear Count #18 (99 swears, via YouTube provider search)
+
 ## Pre-release cleanup TODO
 - Remove diagnostic toast ("Profanity filter: N mute(s) loaded" / fetch failed)
 - Remove ProfanityLog file logging and "Share Filter Log" settings item
