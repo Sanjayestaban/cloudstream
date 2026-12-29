@@ -89,6 +89,8 @@ adb install -r "$APK" | tee "$OUT/install.log"
 adb shell pm list packages | grep -q "$PKG" || fail "package $PKG not installed"
 
 adb logcat -c || true
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
+adb shell rm -f "/sdcard/Android/data/$PKG/files/profanity-filter.log" "/sdcard/Android/data/$PKG/files/profanity-filter-test-edited.wav" || true
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 12
 tap_text "Don’t allow" "notif-deny" || tap_text "Allow" "notif-allow" || true
