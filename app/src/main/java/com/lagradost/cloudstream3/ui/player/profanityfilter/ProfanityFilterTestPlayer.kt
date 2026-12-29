@@ -52,12 +52,16 @@ object ProfanityFilterTestPlayer {
     fun playLink(activity: Activity, url: String) {
         if (url.isBlank()) return
         val normalized = normalizeVideoUrl(url)
+        // YouTube is a provider, not an extractor: LinkGenerator cannot
+        // resolve watch URLs. Route those through the installed provider.
+        val generator = if ("youtube.com/watch" in normalized) {
+            YouTubeProviderGenerator(normalized)
+        } else {
+            LinkGenerator(listOf(BasicLink(normalized)), id = TEST_ID)
+        }
         activity.navigate(
             R.id.global_to_navigation_player,
-            GeneratorPlayer.newInstance(
-                LinkGenerator(listOf(BasicLink(normalized)), id = TEST_ID),
-                0
-            )
+            GeneratorPlayer.newInstance(generator, 0)
         )
     }
 
@@ -112,6 +116,40 @@ object ProfanityFilterTestPlayer {
             target.outputStream().use { output -> input.copyTo(output) }
         }
         return target
+    }
+
+    private class YouTubeProviderGenerator(
+        private val url: String
+    ) : NoVideoGenerator(TEST_ID) {
+        override suspend fun generateLinks(
+            clearCache: Boolean,
+            sourceTypes: Set<ExtractorLinkType>,
+            callback: (Pair<ExtractorLink?, ExtractorUri?>) -> Unit,
+            subtitleCallback: (SubtitleData) -> Unit,
+            offset: Int,
+            isCasting: Boolean
+        ): Boolean {
+            val api = com.lagradost.cloudstream3.APIHolder.allProviders
+                .firstOrNull { it.name.contains("youtube", ignoreCase = true) }
+                ?: return false
+            val response = try {
+                api.load(url)
+            } catch (e: Exception) {
+                null
+            } ?: return false
+            val data = (response as? com.lagradost.cloudstream3.MovieLoadResponse)?.dataUrl
+                ?: response.url
+            return try {
+                api.loadLinks(
+                    data,
+                    isCasting,
+                    { subtitleCallback(com.lagradost.cloudstream3.ui.player.PlayerSubtitleHelper.getSubtitleData(it)) },
+                    { callback(it to null) }
+                )
+            } catch (e: Exception) {
+                false
+            }
+        }
     }
 
     private class TestGenerator(

@@ -38,6 +38,11 @@ difference before starting a movie.
 - **Dub Replacement Words** (on) — play a random clean word ("Fudge!", "Shoot!", "Son of a biscuit!") over each mute, TV-edit style
 - **Custom Test Video Link** — paste a YouTube or direct video link (defaults to the Patton opening speech clip) and play it with **Play Custom Test Link** instead of the bundled clip; filtering depends on an installed extractor providing subtitles for that link
 
+## Pre-release cleanup TODO
+- Remove diagnostic toast ("Profanity filter: N mute(s) loaded" / fetch failed)
+- Remove ProfanityLog file logging and "Share Filter Log" settings item
+- These are testing aids only; final release must not ship them.
+
 ## Limitations
 
 - Only external/downloaded subtitle tracks can be filtered. Streams whose

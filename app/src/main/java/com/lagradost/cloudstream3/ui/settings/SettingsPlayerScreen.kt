@@ -175,6 +175,29 @@ object SettingsPlayerScreen : SearchableSettings {
                         enabled = profanityFilterEnabled,
                     ),
                     Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.profanity_filter_log_title),
+                        subtitle = stringResource(R.string.profanity_filter_log_summary),
+                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                        onClick = {
+                            activity?.let { act ->
+                                val logFile = com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityLog.file(act)
+                                if (logFile.exists()) {
+                                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                                        act,
+                                        act.packageName + ".provider",
+                                        logFile
+                                    )
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    act.startActivity(android.content.Intent.createChooser(intent, "Share filter log"))
+                                }
+                            }
+                        },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
                         title = stringResource(R.string.profanity_filter_test_link_title),
                         subtitle = stringResource(R.string.profanity_filter_test_link_summary),
                         icon = painterResource(R.drawable.ic_outline_subtitles_24),
