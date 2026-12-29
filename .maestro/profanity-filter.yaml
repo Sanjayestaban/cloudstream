@@ -1,0 +1,30 @@
+appId: com.lagradost.cloudstream3.prerelease.debug
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    text: "Don't allow"
+    optional: true
+- tapOn:
+    text: "Skip setup"
+    optional: true
+- tapOn:
+    text: "Next"
+    optional: true
+- tapOn:
+    text: "Settings"
+    optional: true
+- scrollUntilVisible:
+    element:
+      text: "Player"
+    direction: DOWN
+    optional: true
+- tapOn:
+    text: "Player"
+- scrollUntilVisible:
+    element:
+      text: "Test Profanity Filter"
+    direction: DOWN
+- assertVisible: "Profanity Filter"
+- tapOn: "Export Edited Test Clip"
+- waitForAnimationToEnd

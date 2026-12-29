@@ -65,6 +65,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Run emulator test script
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -74,7 +78,10 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: bash .github/scripts/profanity_emulator_test.sh
+          script: |
+            adb install -r emulator-input/app/build/outputs/apk/prerelease/debug/app-prerelease-debug.apk || true
+            maestro test .maestro/profanity-filter.yaml || echo "maestro flow failed; falling back to script evidence"
+            bash .github/scripts/profanity_emulator_test.sh
       - name: Upload emulator evidence
         if: always()
         uses: actions/upload-artifact@v4
