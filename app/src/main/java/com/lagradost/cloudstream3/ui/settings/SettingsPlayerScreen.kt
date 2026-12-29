@@ -182,7 +182,7 @@ object SettingsPlayerScreen : SearchableSettings {
                             activity?.let { act ->
                                 val url = androidx.preference.PreferenceManager
                                     .getDefaultSharedPreferences(act)
-                                    .getString("profanity_filter_test_url", "") ?: ""
+                                    .getString("profanity_filter_test_url", "https://www.youtube.com/watch?v=IGQGkViR5k4") ?: "https://www.youtube.com/watch?v=IGQGkViR5k4"
                                 com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityFilterTestPlayer.playLink(act, url)
                             }
                         },
