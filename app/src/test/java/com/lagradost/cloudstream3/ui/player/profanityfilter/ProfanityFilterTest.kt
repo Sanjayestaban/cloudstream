@@ -169,4 +169,13 @@ class ProfanityFilterTest {
             SubtitleProfanityParser.formatFromHint("https://example.com/sub.vtt?token=1")
         )
     }
+
+    @Test
+    fun `censored caption markers count as profanity`() {
+        for (marker in listOf("[ __]", "[ _ _ ]", "____", "f***", "[expletive]")) {
+            val srt = "1\n00:00:01,000 --> 00:00:03,000\nWhat the $marker was that\n"
+            val intervals = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex())
+            assertEquals("marker $marker", 1, intervals.size)
+        }
+    }
 }

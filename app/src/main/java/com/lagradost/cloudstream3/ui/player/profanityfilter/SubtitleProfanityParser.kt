@@ -166,7 +166,7 @@ object SubtitleProfanityParser {
             if (cue.endMs <= cue.startMs) continue
             // YouTube auto-captions censor profanity as "[ __ ]"; turn that
             // marker into a matchable token before SDH stripping removes it.
-            val uncensored = cue.text.replace(Regex("""\[\s*_+\s*\]"""), " fuck ")
+            val uncensored = cue.text.replace(Regex("""\[\s*(?:_[\s_]*|expletive|profanity|censored)\s*\]|\b\w\*{2,}\w*\b|(?<!\w)_{3,}(?!\w)""", RegexOption.IGNORE_CASE), " fuck ")
             val cleanText = stripSdhDescriptions(stripFormattingTags(uncensored))
             if (cleanText.isEmpty()) continue
             val matches = profanityRegex.findAll(cleanText).toList()
@@ -185,7 +185,7 @@ object SubtitleProfanityParser {
                 // character position, then pad generously. Subtitles carry no
                 // word timing, so this is an estimate: padding errs on the
                 // side of muting a little extra rather than leaking the word.
-                val padMs = maxOf(safeBuffer, (durationMs * PRECISE_PAD_FRACTION).toLong())
+                val padMs = maxOf(safeBuffer, minOf(PRECISE_PAD_MAX_MS, (durationMs * PRECISE_PAD_FRACTION).toLong()))
                 for (match in matches) {
                     val startFraction = match.range.first.toDouble() / cleanText.length
                     val endFraction = (match.range.last + 1).toDouble() / cleanText.length
@@ -358,4 +358,5 @@ object SubtitleProfanityParser {
     // are too unreliable.
     private const val MIN_PRECISE_CUE_MS = 1200L
     private const val PRECISE_PAD_FRACTION = 0.12
+    private const val PRECISE_PAD_MAX_MS = 350L
 }

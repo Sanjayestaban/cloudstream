@@ -122,7 +122,7 @@ class ProfanityMuteController(
             val regex = activeRegex ?: return
             val text = cueGroup.cues.joinToString(" ") { it.text?.toString() ?: "" }
             if (text.isBlank()) return
-            val uncensored = text.replace(Regex("""\[\s*_+\s*\]"""), " fuck ")
+            val uncensored = text.replace(Regex("""\[\s*(?:_[\s_]*|expletive|profanity|censored)\s*\]|\b\w\*{2,}\w*\b|(?<!\w)_{3,}(?!\w)""", RegexOption.IGNORE_CASE), " fuck ")
             val clean = SubtitleProfanityParser.stripSdhDescriptions(
                 SubtitleProfanityParser.stripFormattingTags(uncensored)
             )
@@ -262,6 +262,7 @@ class ProfanityMuteController(
         }
 
         val formatHint = SubtitleProfanityParser.formatFromHint(mimeTypeOrName ?: url)
+        clearIntervals()
         subtitleLoadJob?.cancel()
         subtitleLoadJob = scope.launch {
             val rawText = runCatching { fetchSubtitleText(url, headers) }
@@ -277,7 +278,12 @@ class ProfanityMuteController(
                     }
                 }
                 .getOrNull()
-                ?: return@launch
+                ?: run {
+                    withContext(Dispatchers.Main.immediate) { clearIntervals() }
+                    return@launch
+                }
+            val cueCount = SubtitleProfanityParser.parse(rawText, formatHint).size
+            ProfanityLog.log(context, "subtitle fetched: bytes=${rawText.length} cues=$cueCount format=$formatHint precise=${config.preciseMuting} mild=${config.muteMild} url=$url")
 
             val intervals = SubtitleProfanityParser.parseAndFindMuteIntervals(
                 rawContent = rawText,
