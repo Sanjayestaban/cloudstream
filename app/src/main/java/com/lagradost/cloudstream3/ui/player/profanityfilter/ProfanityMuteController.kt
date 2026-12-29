@@ -122,7 +122,7 @@ class ProfanityMuteController(
             val regex = activeRegex ?: return
             val text = cueGroup.cues.joinToString(" ") { it.text?.toString() ?: "" }
             if (text.isBlank()) return
-            val uncensored = text.replace(Regex("""\[\s*(?:_[\s_]*|expletive|profanity|censored)\s*\]|\b\w\*{2,}\w*\b|(?<!\w)_{3,}(?!\w)""", RegexOption.IGNORE_CASE), " fuck ")
+            val uncensored = text.replace(Regex("""\[\s*(?:_[\s_]*|expletive|profanity|censored)\s*\]|\b\w\*{2,}\w*|(?<!\w)_{3,}(?!\w)""", RegexOption.IGNORE_CASE), " fuck ")
             val clean = SubtitleProfanityParser.stripSdhDescriptions(
                 SubtitleProfanityParser.stripFormattingTags(uncensored)
             )
@@ -175,6 +175,11 @@ class ProfanityMuteController(
         player = exoPlayer
         refreshSettings()
         exoPlayer.addListener(playerListener)
+        // Preload dub clips so the first mute is not silent while
+        // SoundPool decodes 139 MP3s.
+        if (dubPlayer == null) {
+            dubPlayer = DubPlayer(context).also { Thread { it.prepare() }.start() }
+        }
         if (exoPlayer.isPlaying) {
             evaluateNow()
             scheduleNextTick()
@@ -375,7 +380,7 @@ class ProfanityMuteController(
             }
             isCurrentlyMuted = true
             if (dubReplacements) {
-                val player = dubPlayer ?: DubPlayer(context).also { dubPlayer = it }
+                val player = dubPlayer ?: DubPlayer(context).also { dubPlayer = it; Thread { it.prepare() }.start() }
                 player.playRandom(
                     activeInterval?.dubForm ?: cueDubForm,
                     activeInterval?.let { it.endMs - it.startMs } ?: 1200L

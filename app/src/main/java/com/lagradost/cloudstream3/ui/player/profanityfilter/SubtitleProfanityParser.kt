@@ -133,9 +133,13 @@ object SubtitleProfanityParser {
      * (short, no sentence punctuation), so real dialogue in parentheses
      * is still scanned.
      */
-    fun stripSdhDescriptions(text: String): String {
+    fun stripSdhDescriptions(text: String, profanityRegex: Regex? = null): String {
         if (text.isEmpty()) return ""
-        val withoutBrackets = text.replace(SDH_BRACKET_REGEX, " ")
+        val withoutBrackets = SDH_BRACKET_REGEX.replace(text) { match ->
+            val inner = match.value.removeSurrounding("[", "]").trim()
+            // "[fuck]" is dialogue, not a description: keep it for matching.
+            if (profanityRegex?.containsMatchIn(inner) == true) " $inner " else " "
+        }
         val withoutParens = SDH_PAREN_REGEX.replace(withoutBrackets) { match ->
             val inner = match.value.removeSurrounding("(", ")").trim()
             val looksLikeDescription = inner.length <= 40 &&
@@ -166,8 +170,8 @@ object SubtitleProfanityParser {
             if (cue.endMs <= cue.startMs) continue
             // YouTube auto-captions censor profanity as "[ __ ]"; turn that
             // marker into a matchable token before SDH stripping removes it.
-            val uncensored = cue.text.replace(Regex("""\[\s*(?:_[\s_]*|expletive|profanity|censored)\s*\]|\b\w\*{2,}\w*\b|(?<!\w)_{3,}(?!\w)""", RegexOption.IGNORE_CASE), " fuck ")
-            val cleanText = stripSdhDescriptions(stripFormattingTags(uncensored))
+            val uncensored = cue.text.replace(Regex("""\[\s*(?:_[\s_]*|expletive|profanity|censored)\s*\]|\b\w\*{2,}\w*|(?<!\w)_{3,}(?!\w)""", RegexOption.IGNORE_CASE), " fuck ")
+            val cleanText = stripSdhDescriptions(stripFormattingTags(uncensored), profanityRegex)
             if (cleanText.isEmpty()) continue
             val matches = profanityRegex.findAll(cleanText).toList()
             if (matches.isEmpty()) continue
