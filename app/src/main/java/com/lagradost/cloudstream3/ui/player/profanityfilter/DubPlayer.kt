@@ -71,7 +71,6 @@ private val DUB_POOLS = mapOf(
     "piss" to listOf("shoot", "ship"),
     "crap" to listOf("shoot", "ship")
 )
-)
 private fun dubRoot(word: String): String {
     var w = word.lowercase().trim()
     for (suffix in listOf("ing", "ers", "er", "ed", "es", "s")) {
