@@ -175,6 +175,16 @@ object SettingsPlayerScreen : SearchableSettings {
                             }
                         },
                     ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.profanity_filter_archive_title),
+                        subtitle = stringResource(R.string.profanity_filter_archive_summary),
+                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                        onClick = {
+                            activity?.let {
+                                com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityFilterTestPlayer.playArchive(it)
+                            }
+                        },
+                    ),
                     Preference.PreferenceItem.EditTextPreference(
                         preference = settings.player.profanityFilterTestUrl,
                         title = stringResource(R.string.profanity_filter_test_url_title),
