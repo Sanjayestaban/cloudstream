@@ -17,12 +17,50 @@ import kotlin.random.Random
  * variation, so the same word does not get old.
  */
 private val SINGLE_WORD_MAP = mapOf(
-    "shit" to "shoot", "shitty" to "crappy".let { "crap" }, "fuck" to "fudge",
-    "bitch" to "witch", "damn" to "darn", "hell" to "heck", "ass" to "butt",
-    "asshole" to "jerk", "bastard" to "jerk", "dick" to "jerk", "cock" to "jerk",
-    "pussy" to "sugar", "cunt" to "sugar", "whore" to "witch", "slut" to "witch",
-    "piss" to "shoot", "crap" to "shoot"
+    // Every dictionary root mapped; slurs -> neutral jerk/sugar, intensity preserved by tier fallback words.
+    "shit" to "crap", "shitty" to "crap", "bullshit" to "crap", "horseshit" to "crap",
+    "dipshit" to "jerk", "shitface" to "jerk", "shithead" to "jerk", "shitload" to "crap",
+    "shitshow" to "crap", "turd" to "crap", "piece of shit" to "crap",
+    "fuck" to "fudge", "fuckin" to "fudge", "motherfuck" to "fudge", "motherfucker" to "fudge",
+    "fuckface" to "jerk", "fuckhead" to "jerk", "fucknut" to "jerk", "fucktard" to "jerk",
+    "fuckwit" to "jerk", "fuck-up" to "fudge", "feck" to "fudge",
+    "bitch" to "witch", "son of a bitch" to "witch", "whore" to "witch", "slut" to "witch",
+    "hoe" to "witch", "skank" to "witch", "slag" to "witch", "whorehouse" to "sugar",
+    "ass" to "butt", "arse" to "butt", "asshole" to "jerk", "arsehole" to "jerk",
+    "asswipe" to "jerk", "dumbass" to "jerk", "jackass" to "jerk", "smartass" to "jerk",
+    "badass" to "dang", "kickass" to "dang", "bum" to "butt",
+    "bastard" to "jerk", "dick" to "jerk", "dickhead" to "jerk", "cock" to "jerk",
+    "cocksucker" to "jerk", "prick" to "jerk", "pecker" to "jerk", "knobhead" to "jerk",
+    "pussy" to "sugar", "cunt" to "sugar", "twat" to "sugar", "muff" to "sugar",
+    "clit" to "sugar", "clitoris" to "sugar", "vagina" to "sugar", "punani" to "sugar",
+    "minge" to "sugar", "tit" to "sugar", "titty" to "sugar",
+    "damn" to "darn", "dammit" to "darn", "goddamn" to "darn", "goddammit" to "darn",
+    "hell" to "heck", "crap" to "shoot", "piss" to "shoot", "pissed" to "darn",
+    "piss off" to "shoot", "bloody" to "darn", "bugger" to "darn", "darn" to "dang",
+    "frick" to "fudge", "fricking" to "fudge", "freaking" to "fudge", "git" to "jerk",
+    "jesus christ" to "gosh", "screw you" to "shoot", "screwed" to "darn",
+    "sucks" to "darn", "wtf" to "heck",
+    "bollocks" to "biscuits", "boner" to "biscuits", "nutsack" to "biscuits",
+    "testicle" to "biscuits", "scrotum" to "biscuits", "penis" to "biscuits",
+    "dildo" to "sugar", "blowjob" to "sugar", "handjob" to "sugar", "rimjob" to "sugar",
+    "jizz" to "sugar", "cum" to "sugar", "cumming" to "sugar", "spunk" to "sugar",
+    "orgasm" to "sugar", "queef" to "sugar", "felching" to "sugar", "fellate" to "sugar",
+    "fap" to "sugar", "jerkoff" to "jerk", "wank" to "sugar", "wanker" to "jerk",
+    "tosser" to "jerk", "shag" to "sugar", "douche" to "jerk", "douchebag" to "jerk",
+    "douchey" to "jerk", "nutjob" to "jerk", "retard" to "jerk"
 )
+private fun dubRoot(word: String): String {
+    var w = word.lowercase().trim()
+    for (suffix in listOf("ing", "ers", "er", "ed", "es", "s")) {
+        if (w.endsWith(suffix) && w.length > suffix.length + 2) {
+            val stem = w.dropLast(suffix.length)
+            if (stem in SINGLE_WORD_MAP || stem + "e" in SINGLE_WORD_MAP) {
+                return if (stem in SINGLE_WORD_MAP) stem else stem + "e"
+            }
+        }
+    }
+    return w
+}
 
 class DubPlayer(context: Context) {
 
@@ -95,7 +133,7 @@ class DubPlayer(context: Context) {
         // Prefer clips matching the flagged word's grammatical form
         // ("fucking" -> "fudging"), falling back to base exclamations.
         // Curated single-word mapping: shit -> shoot, never a phrase.
-        val mapped = SINGLE_WORD_MAP[word.lowercase().trimEnd('s')]
+        val mapped = SINGLE_WORD_MAP[dubRoot(word)] ?: SINGLE_WORD_MAP[word.lowercase()]
         val single = if (mapped != null) {
             soundIds.indices.filter { soundNames[it] == "orig_single_$mapped.mp3" }
         } else emptyList()

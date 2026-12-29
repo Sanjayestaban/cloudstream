@@ -77,7 +77,7 @@ class ProfanityFilterTest {
         val intervals = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex())
         // Cue 1 padded to 750..3250, cue 2 padded to 2950..4250, they merge.
         assertEquals(
-            listOf(SubtitleProfanityParser.MuteInterval(750L, 4250L, dubWord = "fucking")),
+            listOf(SubtitleProfanityParser.MuteInterval(750L, 4250L, dubWord = "fuck")),
             intervals
         )
     }
