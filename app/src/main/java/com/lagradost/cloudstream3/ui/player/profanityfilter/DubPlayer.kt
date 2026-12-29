@@ -53,20 +53,24 @@ private val SINGLE_WORD_MAP = mapOf(
 // that all make sense for it (shit -> crap/shoot/dang), never a phrase and
 // never a nonsense word. Random within the pool, no immediate repeat.
 private val DUB_POOLS = mapOf(
-    "shit" to listOf("crap", "shoot", "dang"),
-    "bullshit" to listOf("crap", "shoot", "dang"),
-    "fuck" to listOf("fudge", "frick", "heck"),
-    "motherfucker" to listOf("fudge", "frick", "jerk"),
-    "bitch" to listOf("witch", "jerk"),
-    "damn" to listOf("darn", "dang", "heck"),
-    "goddamn" to listOf("darn", "dang", "gosh"),
-    "hell" to listOf("heck", "darn"),
-    "ass" to listOf("butt", "jerk"),
-    "asshole" to listOf("jerk", "butt"),
-    "bastard" to listOf("jerk", "witch"),
-    "dick" to listOf("jerk", "butt"),
-    "piss" to listOf("shoot", "darn"),
-    "crap" to listOf("shoot", "dang")
+    // Phonetic pools: same onset/rhyme as the original so lips match.
+    "shit" to listOf("shoot", "ship", "shucks"),
+    "bullshit" to listOf("shoot", "ship", "shucks"),
+    "fuck" to listOf("fudge", "frick", "funk"),
+    "motherfucker" to listOf("fudge", "frick", "funk"),
+    "bitch" to listOf("witch", "batch"),
+    "damn" to listOf("darn", "dang"),
+    "goddamn" to listOf("darn", "dang"),
+    "hell" to listOf("heck"),
+    "ass" to listOf("grass", "butt"),
+    "asshole" to listOf("grass", "jerk"),
+    "bastard" to listOf("biscuits", "batch"),
+    "dick" to listOf("brick", "dang"),
+    "cock" to listOf("sock", "brick"),
+    "prick" to listOf("brick"),
+    "piss" to listOf("shoot", "ship"),
+    "crap" to listOf("shoot", "ship")
+)
 )
 private fun dubRoot(word: String): String {
     var w = word.lowercase().trim()
@@ -96,7 +100,7 @@ class DubPlayer(context: Context) {
         if (prepared) return
         prepared = true
         try {
-            val dir = File(appContext.cacheDir, "profanity-filter-dubs-v5")
+            val dir = File(appContext.cacheDir, "profanity-filter-dubs-v6")
             if (!dir.exists() || (dir.listFiles()?.isEmpty() != false)) {
                 dir.mkdirs()
                 val encoded = appContext.assets.open(ASSET_NAME)
