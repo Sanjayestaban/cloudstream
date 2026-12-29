@@ -365,6 +365,6 @@ object SubtitleProfanityParser {
     // long; shorter cues are muted whole because position estimates on them
     // are too unreliable.
     private const val MIN_PRECISE_CUE_MS = 1200L
-    private const val PRECISE_PAD_FRACTION = 0.12
-    private const val PRECISE_PAD_MAX_MS = 350L
+    private const val PRECISE_PAD_FRACTION = 0.15
+    private const val PRECISE_PAD_MAX_MS = 500L
 }
