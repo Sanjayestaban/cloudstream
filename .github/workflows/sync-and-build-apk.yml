@@ -97,7 +97,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run unit tests
-        run: ./gradlew --no-daemon :app:testPrereleaseDebugUnitTest
+        run: ./gradlew --no-daemon --no-build-cache :app:cleanTestPrereleaseDebugUnitTest :app:testPrereleaseDebugUnitTest
 
       - name: Build Prerelease Debug APK
         # Matches upstream pull_request.yml flavor/build type.
