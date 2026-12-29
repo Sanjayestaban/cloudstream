@@ -241,7 +241,8 @@ object SubtitleProfanityParser {
                 current = MuteInterval(
                     startMs = current.startMs,
                     endMs = maxOf(current.endMs, next.endMs),
-                    dubForm = current.dubForm
+                    dubForm = current.dubForm,
+                    dubWord = current.dubWord
                 )
             } else {
                 merged.add(current)
