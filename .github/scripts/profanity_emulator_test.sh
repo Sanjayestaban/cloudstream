@@ -91,6 +91,7 @@ adb shell pm list packages | grep -q "$PKG" || fail "package $PKG not installed"
 adb logcat -c || true
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 12
+tap_text "Don’t allow" "notif-deny" || tap_text "Allow" "notif-allow" || true
 shot "01-launch"
 dump_ui "01-launch" >/dev/null
 if adb shell pidof "$PKG" >/dev/null 2>&1; then
