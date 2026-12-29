@@ -81,7 +81,7 @@ object TestClipExporter {
                     val srcCh = if (dubChannels == 1) 0 else minOf(ch, dubChannels - 1)
                     val idx = (startFrame + i) * channels + ch
                     if (idx !in pcm.indices) continue
-                    val mixed = pcm[idx] + dubPcm[srcFrame * dubChannels + srcCh]
+                    val mixed = pcm[idx] + (dubPcm[srcFrame * dubChannels + srcCh] * 0.4f).toInt()
                     pcm[idx] = mixed.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                 }
             }
