@@ -175,6 +175,31 @@ object SettingsPlayerScreen : SearchableSettings {
                         enabled = profanityFilterEnabled,
                     ),
                     Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.profanity_filter_export_title),
+                        subtitle = stringResource(R.string.profanity_filter_export_summary),
+                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                        onClick = {
+                            activity?.let { act ->
+                                Thread {
+                                    val out = com.lagradost.cloudstream3.ui.player.profanityfilter.TestClipExporter.export(act)
+                                    if (out != null) {
+                                        act.runOnUiThread {
+                                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                                act, act.packageName + ".provider", out
+                                            )
+                                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                                type = "audio/wav"
+                                                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            act.startActivity(android.content.Intent.createChooser(intent, "Share edited test clip"))
+                                        }
+                                    }
+                                }.start()
+                            }
+                        },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
                         title = stringResource(R.string.profanity_filter_log_title),
                         subtitle = stringResource(R.string.profanity_filter_log_summary),
                         icon = painterResource(R.drawable.ic_outline_subtitles_24),

@@ -40,4 +40,6 @@
     <string name="profanity_filter_custom_words_dialog_message">Enter extra words or phrases separated by commas (for example: dang, shoot, fudge)</string>
     <string name="profanity_filter_log_title">Share Filter Log</string>
     <string name="profanity_filter_log_summary">Share the diagnostic log file for testing</string>
+    <string name="profanity_filter_export_title">Export Edited Test Clip</string>
+    <string name="profanity_filter_export_summary">Render test clip with mutes/dubs baked in and share it</string>
 </resources>
