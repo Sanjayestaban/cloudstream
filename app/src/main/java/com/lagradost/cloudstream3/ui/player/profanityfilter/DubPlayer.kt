@@ -16,7 +16,7 @@ import kotlin.random.Random
  * drawn at random without repeating the previous one, with slight pitch
  * variation, so the same word does not get old.
  */
-private val SINGLE_WORD_MAP = mapOf(
+internal val SINGLE_WORD_MAP = mapOf(
     // Every dictionary root mapped; slurs -> neutral jerk/sugar, intensity preserved by tier fallback words.
     "shit" to "crap", "shitty" to "crap", "bullshit" to "crap", "horseshit" to "crap",
     "dipshit" to "jerk", "shitface" to "jerk", "shithead" to "jerk", "shitload" to "crap",
@@ -52,7 +52,7 @@ private val SINGLE_WORD_MAP = mapOf(
 // Bounded randomization: each root draws from a small pool of replacements
 // that all make sense for it (shit -> crap/shoot/dang), never a phrase and
 // never a nonsense word. Random within the pool, no immediate repeat.
-private val DUB_POOLS = mapOf(
+internal val DUB_POOLS = mapOf(
     // Phonetic pools: same onset/rhyme as the original so lips match.
     "shit" to listOf("shoot", "ship", "shucks"),
     "bullshit" to listOf("shoot", "ship", "shucks"),
@@ -71,7 +71,7 @@ private val DUB_POOLS = mapOf(
     "piss" to listOf("shoot", "ship"),
     "crap" to listOf("shoot", "ship")
 )
-private fun dubRoot(word: String): String {
+internal fun dubRoot(word: String): String {
     var w = word.lowercase().trim()
     for (suffix in listOf("ing", "ers", "er", "ed", "es", "s")) {
         if (w.endsWith(suffix) && w.length > suffix.length + 2) {

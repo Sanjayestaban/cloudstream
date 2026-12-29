@@ -67,10 +67,15 @@ object TestClipExporter {
         try {
             DubPlayer(context).prepare()
             val dubDir = File(context.cacheDir, "profanity-filter-dubs-v6")
-            val candidates = dubDir.listFiles { f ->
-                f.name.endsWith("_${interval.dubForm}.mp3") ||
-                    (interval.dubForm == "base" && !f.name.contains("_"))
-            }?.toList().orEmpty()
+            val root = dubRoot(interval.dubWord)
+            val poolWords = DUB_POOLS[root] ?: listOfNotNull(SINGLE_WORD_MAP[root])
+            val single = poolWords.map { File(dubDir, "orig_single_$it.mp3") }.filter { it.exists() }
+            val candidates = single.ifEmpty {
+                dubDir.listFiles { f ->
+                    f.name.endsWith("_${interval.dubForm}.mp3") ||
+                        (interval.dubForm == "base" && !f.name.contains("_"))
+                }?.toList().orEmpty()
+            }
             val clip = candidates.randomOrNull() ?: return
             val (dubPcm, dubRate, dubChannels) = decodeToPcm(clip) ?: return
             val startFrame = (interval.startMs * sampleRate / 1000).toInt()
