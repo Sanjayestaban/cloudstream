@@ -49,6 +49,25 @@ private val SINGLE_WORD_MAP = mapOf(
     "tosser" to "jerk", "shag" to "sugar", "douche" to "jerk", "douchebag" to "jerk",
     "douchey" to "jerk", "nutjob" to "jerk", "retard" to "jerk"
 )
+// Bounded randomization: each root draws from a small pool of replacements
+// that all make sense for it (shit -> crap/shoot/dang), never a phrase and
+// never a nonsense word. Random within the pool, no immediate repeat.
+private val DUB_POOLS = mapOf(
+    "shit" to listOf("crap", "shoot", "dang"),
+    "bullshit" to listOf("crap", "shoot", "dang"),
+    "fuck" to listOf("fudge", "frick", "heck"),
+    "motherfucker" to listOf("fudge", "frick", "jerk"),
+    "bitch" to listOf("witch", "jerk"),
+    "damn" to listOf("darn", "dang", "heck"),
+    "goddamn" to listOf("darn", "dang", "gosh"),
+    "hell" to listOf("heck", "darn"),
+    "ass" to listOf("butt", "jerk"),
+    "asshole" to listOf("jerk", "butt"),
+    "bastard" to listOf("jerk", "witch"),
+    "dick" to listOf("jerk", "butt"),
+    "piss" to listOf("shoot", "darn"),
+    "crap" to listOf("shoot", "dang")
+)
 private fun dubRoot(word: String): String {
     var w = word.lowercase().trim()
     for (suffix in listOf("ing", "ers", "er", "ed", "es", "s")) {
@@ -133,17 +152,21 @@ class DubPlayer(context: Context) {
         // Prefer clips matching the flagged word's grammatical form
         // ("fucking" -> "fudging"), falling back to base exclamations.
         // Curated single-word mapping: shit -> shoot, never a phrase.
-        val mapped = SINGLE_WORD_MAP[dubRoot(word)] ?: SINGLE_WORD_MAP[word.lowercase()]
-        val single = if (mapped != null) {
-            soundIds.indices.filter { soundNames[it] == "orig_single_$mapped.mp3" }
-        } else emptyList()
+        val root = dubRoot(word)
+        val poolWords = DUB_POOLS[root] ?: listOfNotNull(
+            SINGLE_WORD_MAP[root] ?: SINGLE_WORD_MAP[word.lowercase()]
+        )
+        val single = soundIds.indices.filter { idx ->
+            poolWords.any { soundNames[idx] == "orig_single_$it.mp3" }
+        }
         val candidates = single.ifEmpty { soundIds.indices.filter { soundForms[it] == form } }
             .ifEmpty { soundIds.indices.filter { soundForms[it] == "base" } }
             .ifEmpty { soundIds.indices.toList() }
-        // Deterministic: same original word always gets same replacement
-        // voice/word, so dubbing reads as consistent censorship, not random.
-        val seed = (word.lowercase() + "|" + form).hashCode()
-        val index = candidates[Math.floorMod(seed, candidates.size)]
+        // Random within the sensible pool, never repeating the last clip.
+        var index = candidates[Random.nextInt(candidates.size)]
+        if (candidates.size > 1 && index == lastPlayedIndex) {
+            index = candidates[(candidates.indexOf(index) + 1) % candidates.size]
+        }
         lastPlayedIndex = index
         // Time-warp the dub to roughly fill the mute window (lip-sync lock),
         // clamped so it never sounds chipmunk/slow-motion, plus slight
