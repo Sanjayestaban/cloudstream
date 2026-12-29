@@ -92,6 +92,8 @@ adb logcat -c || true
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 12
 tap_text "Don’t allow" "notif-deny" || tap_text "Allow" "notif-allow" || true
+# Dismiss Pixel Launcher ANR dialog if present (seen run #5)
+tap_text "Wait" "anr-wait" || true
 shot "01-launch"
 dump_ui "01-launch" >/dev/null
 if adb shell pidof "$PKG" >/dev/null 2>&1; then

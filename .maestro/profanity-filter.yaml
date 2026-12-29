@@ -3,6 +3,9 @@ appId: com.lagradost.cloudstream3.prerelease.debug
 - launchApp:
     clearState: true
 - tapOn:
+    text: "Wait"
+    optional: true
+- tapOn:
     text: "Don't allow"
     optional: true
 - tapOn:
