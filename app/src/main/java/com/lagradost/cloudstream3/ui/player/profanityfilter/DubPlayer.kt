@@ -16,12 +16,21 @@ import kotlin.random.Random
  * drawn at random without repeating the previous one, with slight pitch
  * variation, so the same word does not get old.
  */
+private val SINGLE_WORD_MAP = mapOf(
+    "shit" to "shoot", "shitty" to "crappy".let { "crap" }, "fuck" to "fudge",
+    "bitch" to "witch", "damn" to "darn", "hell" to "heck", "ass" to "butt",
+    "asshole" to "jerk", "bastard" to "jerk", "dick" to "jerk", "cock" to "jerk",
+    "pussy" to "sugar", "cunt" to "sugar", "whore" to "witch", "slut" to "witch",
+    "piss" to "shoot", "crap" to "shoot"
+)
+
 class DubPlayer(context: Context) {
 
     private val appContext = context.applicationContext
     private var soundPool: SoundPool? = null
     private val soundIds = ArrayList<Int>()
     private val soundForms = ArrayList<String>()
+    private val soundNames = ArrayList<String>()
     private val soundDurationsMs = ArrayList<Long>()
     private var lastPlayedIndex = -1
     private var prepared = false
@@ -30,7 +39,7 @@ class DubPlayer(context: Context) {
         if (prepared) return
         prepared = true
         try {
-            val dir = File(appContext.cacheDir, "profanity-filter-dubs-v4")
+            val dir = File(appContext.cacheDir, "profanity-filter-dubs-v5")
             if (!dir.exists() || (dir.listFiles()?.isEmpty() != false)) {
                 dir.mkdirs()
                 val encoded = appContext.assets.open(ASSET_NAME)
@@ -61,6 +70,7 @@ class DubPlayer(context: Context) {
                 ?.sortedBy { it.name }
                 ?.forEach { file ->
                     soundIds.add(pool.load(file.absolutePath, 1))
+                    soundNames.add(file.name)
                     soundDurationsMs.add(durationOf(file))
                     soundForms.add(
                         when {
@@ -84,7 +94,12 @@ class DubPlayer(context: Context) {
         if (soundIds.isEmpty()) return
         // Prefer clips matching the flagged word's grammatical form
         // ("fucking" -> "fudging"), falling back to base exclamations.
-        val candidates = soundIds.indices.filter { soundForms[it] == form }
+        // Curated single-word mapping: shit -> shoot, never a phrase.
+        val mapped = SINGLE_WORD_MAP[word.lowercase().trimEnd('s')]
+        val single = if (mapped != null) {
+            soundIds.indices.filter { soundNames[it] == "orig_single_$mapped.mp3" }
+        } else emptyList()
+        val candidates = single.ifEmpty { soundIds.indices.filter { soundForms[it] == form } }
             .ifEmpty { soundIds.indices.filter { soundForms[it] == "base" } }
             .ifEmpty { soundIds.indices.toList() }
         // Deterministic: same original word always gets same replacement
@@ -110,6 +125,7 @@ class DubPlayer(context: Context) {
         soundPool = null
         soundIds.clear()
         soundForms.clear()
+        soundNames.clear()
         soundDurationsMs.clear()
         prepared = false
     }
