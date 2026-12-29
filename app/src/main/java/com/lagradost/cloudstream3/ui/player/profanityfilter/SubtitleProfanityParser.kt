@@ -24,7 +24,9 @@ object SubtitleProfanityParser {
         val startMs: Long,
         val endMs: Long,
         /** Grammatical form of the flagged word: base, ing, ed, or er. */
-        val dubForm: String = "base"
+        val dubForm: String = "base",
+        /** Original flagged word, for deterministic dub selection. */
+        val dubWord: String = ""
     )
 
     private fun dubFormOf(matchedText: String): String {
@@ -181,7 +183,8 @@ object SubtitleProfanityParser {
                     MuteInterval(
                         startMs = (cue.startMs - safeBuffer).coerceAtLeast(0L),
                         endMs = cue.endMs + safeBuffer,
-                        dubForm = dubFormOf(matches.first().value)
+                        dubForm = dubFormOf(matches.first().value),
+                        dubWord = matches.first().value.lowercase()
                     )
                 )
             } else {
@@ -199,7 +202,8 @@ object SubtitleProfanityParser {
                         MuteInterval(
                             startMs = (estStart - padMs).coerceAtLeast((cue.startMs - safeBuffer).coerceAtLeast(0L)),
                             endMs = minOf(estEnd + padMs, cue.endMs + safeBuffer),
-                            dubForm = dubFormOf(match.value)
+                            dubForm = dubFormOf(match.value),
+                            dubWord = match.value.lowercase()
                         )
                     )
                 }

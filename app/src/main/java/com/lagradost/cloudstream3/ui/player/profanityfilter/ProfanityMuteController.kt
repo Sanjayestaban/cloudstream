@@ -383,7 +383,8 @@ class ProfanityMuteController(
                 val player = dubPlayer ?: DubPlayer(context).also { dubPlayer = it; Thread { it.prepare() }.start() }
                 player.playRandom(
                     activeInterval?.dubForm ?: cueDubForm,
-                    activeInterval?.let { it.endMs - it.startMs } ?: 1200L
+                    activeInterval?.let { it.endMs - it.startMs } ?: 1200L,
+                    activeInterval?.dubWord ?: ""
                 )
             }
         } else if (!shouldMute && isCurrentlyMuted) {

@@ -78,7 +78,7 @@ class DubPlayer(context: Context) {
         }
     }
 
-    fun playRandom(form: String = "base", windowMs: Long = 0L) {
+    fun playRandom(form: String = "base", windowMs: Long = 0L, word: String = "") {
         prepare()
         val pool = soundPool ?: return
         if (soundIds.isEmpty()) return
@@ -87,10 +87,10 @@ class DubPlayer(context: Context) {
         val candidates = soundIds.indices.filter { soundForms[it] == form }
             .ifEmpty { soundIds.indices.filter { soundForms[it] == "base" } }
             .ifEmpty { soundIds.indices.toList() }
-        var index = candidates[Random.nextInt(candidates.size)]
-        if (candidates.size > 1 && index == lastPlayedIndex) {
-            index = candidates[(candidates.indexOf(index) + 1) % candidates.size]
-        }
+        // Deterministic: same original word always gets same replacement
+        // voice/word, so dubbing reads as consistent censorship, not random.
+        val seed = (word.lowercase() + "|" + form).hashCode()
+        val index = candidates[Math.floorMod(seed, candidates.size)]
         lastPlayedIndex = index
         // Time-warp the dub to roughly fill the mute window (lip-sync lock),
         // clamped so it never sounds chipmunk/slow-motion, plus slight
@@ -101,7 +101,7 @@ class DubPlayer(context: Context) {
         } else {
             1f
         }
-        val rate = (warp * (0.97f + Random.nextFloat() * 0.06f)).coerceIn(0.5f, 2f)
+        val rate = warp.coerceIn(0.5f, 2f)
         pool.play(soundIds[index], 0.7f, 0.7f, 1, 0, rate)
     }
 
