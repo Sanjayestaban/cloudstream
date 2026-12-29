@@ -63,7 +63,7 @@ for node in re.findall(r"<node [^>]*>", xml):
     t = re.search(r'text="([^"]*)"', node)
     d = re.search(r'content-desc="([^"]*)"', node)
     b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-    if b and ((t and t.group(1) == text) or (d and d.group(1) == text)):
+    if b and ((t and text in t.group(1)) or (d and text in d.group(1))):
         x1, y1, x2, y2 = map(int, b.groups())
         print((x1 + x2) // 2, (y1 + y2) // 2)
         break
