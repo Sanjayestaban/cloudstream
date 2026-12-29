@@ -1,0 +1,85 @@
+name: Profanity Filter Emulator Test
+on:
+  workflow_dispatch:
+    inputs:
+      youtube_case:
+        description: "Also attempt YouTube-provider playback (non-blocking, may flake)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build-apk:
+    name: Build Prerelease Debug APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Restore debug signing keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: cloudstream-debug-keystore-v1
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+      - name: Run unit tests
+        run: ./gradlew --no-daemon :app:testPrereleaseDebugUnitTest
+      - name: Build Prerelease Debug APK
+        run: ./gradlew --no-daemon :app:assemblePrereleaseDebug
+      - name: Record APK hash
+        run: |
+          mkdir -p emulator-evidence
+          sha256sum app/build/outputs/apk/prerelease/debug/*.apk | tee emulator-evidence/apk-sha256.txt
+          git rev-parse HEAD | tee emulator-evidence/git-head.txt
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: profanity-emulator-apk
+          path: |
+            app/build/outputs/apk/prerelease/debug/*.apk
+            emulator-evidence/
+          if-no-files-found: error
+          retention-days: 14
+  emulator-test:
+    name: Emulator litmus test
+    runs-on: ubuntu-latest
+    needs: build-apk
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Download APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: profanity-emulator-apk
+          path: emulator-input
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run emulator test script
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash .github/scripts/profanity_emulator_test.sh
+      - name: Upload emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: profanity-emulator-evidence
+          path: emulator-evidence/
+          if-no-files-found: warn
+          retention-days: 14
