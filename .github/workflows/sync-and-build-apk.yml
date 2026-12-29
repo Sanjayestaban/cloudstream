@@ -129,3 +129,15 @@ jobs:
             Details: PROFANITY_FILTER.md in this repository.
           files: app/build/outputs/apk/prerelease/debug/*.apk
           fail_on_unmatched_files: true
+
+      - name: Archive this build version
+        # Permanent per-commit release so every version stays downloadable,
+        # not just the rolling "latest".
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.sha }}
+          name: Build ${{ github.sha }}
+          body: |
+            Archived build of commit ${{ github.sha }}.
+          files: app/build/outputs/apk/prerelease/debug/*.apk
+          fail_on_unmatched_files: true
