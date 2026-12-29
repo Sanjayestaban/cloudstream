@@ -19,11 +19,10 @@ no network, no trust required. Details and limitations:
 
 ## Download
 
-Builds are produced by GitHub Actions: open the **Actions** tab, pick the
-latest successful **Sync Upstream & Build APK** run, and download the
-`cloudstream-profanity-filter-apk` artifact. (The upstream download button
-that used to be here pointed at the original app without the filter, so it
-was removed.)
+Download the latest build APK:
+https://github.com/Sanjayestaban/cloudstream/releases/download/latest/app-prerelease-debug.apk
+(The upstream download button that used to be here pointed at the original
+app without the filter, so it was removed.)
 
 ## What's different from upstream?
 
