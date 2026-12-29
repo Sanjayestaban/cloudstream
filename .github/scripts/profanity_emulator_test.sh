@@ -103,13 +103,17 @@ fi
 # Dismiss first-launch onboarding only if the screen actually looks like
 # onboarding/account selection, so we never tap through into account creation
 # or some unrelated Continue button. Best effort, fully recorded in dumps.
-ONBOARD_XML="$(dump_ui "02-onboarding-check")"
-if grep -qiE 'account|welcome|get started|sign in|log in' "$ONBOARD_XML"; then
-  note "onboarding-like screen detected; attempting Skip, then Continue"
-  tap_text "Skip" "onboarding-skip" || tap_text "Continue" "onboarding" || true
-else
-  note "no onboarding-like screen detected; not tapping Continue/Skip"
-fi
+for step in 1 2 3 4 5 6; do
+  ONBOARD_XML="$(dump_ui "02-onboarding-check-$step")"
+  if grep -qiE 'account|welcome|get started|sign in|log in|App Language|Skip setup' "$ONBOARD_XML"; then
+    note "onboarding screen $step; tapping Skip setup / Next / Skip / Continue"
+    tap_text "Skip setup" "onboarding-skipsetup" || tap_text "Next" "onboarding-next" || tap_text "Skip" "onboarding-skip" || tap_text "Continue" "onboarding" || break
+    sleep 2
+  else
+    note "no onboarding screen at step $step"
+    break
+  fi
+done
 shot "02-after-onboarding"
 
 # --- Navigate Settings -> Player -> Profanity Filter ------------------------
