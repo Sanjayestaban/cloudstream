@@ -144,6 +144,7 @@ class DubPlayer(context: Context) {
                     )
                 }
         } catch (e: Exception) {
+            prepared = false
             Log.w(TAG, "Failed to prepare dub clips", e)
         }
     }

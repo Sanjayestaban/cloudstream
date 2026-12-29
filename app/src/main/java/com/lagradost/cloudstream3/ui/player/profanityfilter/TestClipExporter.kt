@@ -65,6 +65,7 @@ object TestClipExporter {
         interval: SubtitleProfanityParser.MuteInterval
     ) {
         try {
+            DubPlayer(context).prepare()
             val dubDir = File(context.cacheDir, "profanity-filter-dubs-v6")
             val candidates = dubDir.listFiles { f ->
                 f.name.endsWith("_${interval.dubForm}.mp3") ||
@@ -74,7 +75,8 @@ object TestClipExporter {
             val (dubPcm, dubRate, dubChannels) = decodeToPcm(clip) ?: return
             val startFrame = (interval.startMs * sampleRate / 1000).toInt()
             val dubFrames = dubPcm.size / dubChannels
-            for (i in 0 until dubFrames) {
+            val windowFrames = ((interval.endMs - interval.startMs) * sampleRate / 1000).toInt()
+            for (i in 0 until minOf(dubFrames, windowFrames)) {
                 val srcFrame = i * dubRate / sampleRate
                 if (srcFrame >= dubFrames) break
                 for (ch in 0 until channels) {
