@@ -15,6 +15,9 @@ appId: com.lagradost.cloudstream3.prerelease.debug
     text: "Next"
     optional: true
 - tapOn:
+    text: "Done"
+    optional: true
+- tapOn:
     text: "Settings"
     optional: true
 - scrollUntilVisible:

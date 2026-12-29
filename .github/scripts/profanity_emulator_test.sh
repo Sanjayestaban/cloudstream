@@ -107,9 +107,9 @@ fi
 # or some unrelated Continue button. Best effort, fully recorded in dumps.
 for step in 1 2 3 4 5 6; do
   ONBOARD_XML="$(dump_ui "02-onboarding-check-$step")"
-  if grep -qiE 'account|welcome|get started|sign in|log in|App Language|Skip setup' "$ONBOARD_XML"; then
+  if grep -qiE 'account|welcome|get started|sign in|log in|App Language|Skip setup|no sites installed' "$ONBOARD_XML"; then
     note "onboarding screen $step; tapping Skip setup / Next / Skip / Continue"
-    tap_text "Skip setup" "onboarding-skipsetup" || tap_text "Next" "onboarding-next" || tap_text "Skip" "onboarding-skip" || tap_text "Continue" "onboarding" || break
+    tap_text "Done" "onboarding-done" || tap_text "Skip setup" "onboarding-skipsetup" || tap_text "Next" "onboarding-next" || tap_text "Skip" "onboarding-skip" || tap_text "Continue" "onboarding" || break
     sleep 2
   else
     note "no onboarding screen at step $step"
