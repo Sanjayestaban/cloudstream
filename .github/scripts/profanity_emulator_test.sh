@@ -145,8 +145,10 @@ if [ "${PLAYBACK_STARTED:-0}" = "1" ]; then
   note "bundled test playing; waiting 20s"
   sleep 20
   shot "05-bundled-test-playing"
+  tap_text "Got it" "fullscreen-gotit" || true
   adb shell input keyevent 4  # back to settings
   sleep 3
+  tap_text "Got it" "fullscreen-gotit2" || true
 fi
 
 # --- Export edited test clip (asserted) -------------------------------------
