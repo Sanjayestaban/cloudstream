@@ -77,7 +77,7 @@ class ProfanityFilterTest {
         val intervals = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex())
         // Cue 1 padded to 750..3250, cue 2 padded to 2950..4250, they merge.
         assertEquals(
-            listOf(SubtitleProfanityParser.MuteInterval(750L, 4250L)),
+            listOf(SubtitleProfanityParser.MuteInterval(750L, 4250L, dubWord = "fucking")),
             intervals
         )
     }
@@ -92,7 +92,7 @@ class ProfanityFilterTest {
         """.trimIndent()
         val vttIntervals = SubtitleProfanityParser.parseAndFindMuteIntervals(vtt, regex())
         assertEquals(
-            listOf(SubtitleProfanityParser.MuteInterval(750L, 2750L)),
+            listOf(SubtitleProfanityParser.MuteInterval(750L, 2750L, dubWord = "shit")),
             vttIntervals
         )
 
@@ -106,7 +106,7 @@ class ProfanityFilterTest {
         """.trimIndent()
         val assIntervals = SubtitleProfanityParser.parseAndFindMuteIntervals(ass, regex())
         assertEquals(
-            listOf(SubtitleProfanityParser.MuteInterval(4750L, 6750L)),
+            listOf(SubtitleProfanityParser.MuteInterval(4750L, 6750L, dubWord = "shit")),
             assIntervals
         )
     }
@@ -128,7 +128,7 @@ class ProfanityFilterTest {
         """.trimIndent()
         val intervals = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex())
         assertEquals(
-            listOf(SubtitleProfanityParser.MuteInterval(6750L, 9250L)),
+            listOf(SubtitleProfanityParser.MuteInterval(6750L, 9250L, dubWord = "fuck")),
             intervals
         )
     }
