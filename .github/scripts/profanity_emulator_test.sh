@@ -194,6 +194,18 @@ if [ -f "$OUT/profanity-filter-test-edited.wav" ]; then
     ffprobe -v error -show_entries format=duration -of csv=p=0 \
       "$OUT/profanity-filter-test-edited.wav" | tee "$OUT/exported-wav-duration.txt" || true
   fi
+  python3 - "$OUT/profanity-filter-test-edited.wav" <<'PYEOF' || fail "exported WAV mute windows are silent (no dub mixed)"
+import wave,struct,math,sys
+w=wave.open(sys.argv[1]); n=w.getnframes(); sr=w.getframerate(); ch=w.getnchannels()
+d=struct.unpack('<%dh'%(n*ch), w.readframes(n))
+def rms(a,b):
+ seg=d[int(a*sr)*ch:int(b*sr)*ch]
+ return math.sqrt(sum(x*x for x in seg)/len(seg)) if seg else 0
+for a,b in [(8.108,9.615),(13.809,15.271)]:
+ r=rms(a,b); print(f"window {a}-{b} rms={r:.0f}")
+ assert r>100, "silent window, dub missing"
+print("PASS: dub audio present in mute windows")
+PYEOF
   # Mild line must stay audible with defaults: that is exactly what the
   # 2-mute assertion above proves (3 mutes would mean mild was on).
 else
