@@ -122,8 +122,9 @@ class ProfanityMuteController(
             val regex = activeRegex ?: return
             val text = cueGroup.cues.joinToString(" ") { it.text?.toString() ?: "" }
             if (text.isBlank()) return
+            val uncensored = text.replace(Regex("""\[\s*_+\s*\]"""), " fuck ")
             val clean = SubtitleProfanityParser.stripSdhDescriptions(
-                SubtitleProfanityParser.stripFormattingTags(text)
+                SubtitleProfanityParser.stripFormattingTags(uncensored)
             )
             val match = regex.find(clean) ?: return
             val activePlayer = player ?: return

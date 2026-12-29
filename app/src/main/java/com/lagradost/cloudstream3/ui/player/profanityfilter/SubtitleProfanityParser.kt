@@ -164,7 +164,10 @@ object SubtitleProfanityParser {
         val rawMatches = ArrayList<MuteInterval>()
         for (cue in cues) {
             if (cue.endMs <= cue.startMs) continue
-            val cleanText = stripSdhDescriptions(stripFormattingTags(cue.text))
+            // YouTube auto-captions censor profanity as "[ __ ]"; turn that
+            // marker into a matchable token before SDH stripping removes it.
+            val uncensored = cue.text.replace(Regex("""\[\s*_+\s*\]"""), " fuck ")
+            val cleanText = stripSdhDescriptions(stripFormattingTags(uncensored))
             if (cleanText.isEmpty()) continue
             val matches = profanityRegex.findAll(cleanText).toList()
             if (matches.isEmpty()) continue
