@@ -76,7 +76,7 @@ PY
       sleep 3
       return 0
     fi
-    adb shell input swipe 540 1800 540 700 400
+    adb shell input swipe 540 1600 540 1000 400
     sleep 2
   done
   note "could not find text '$text'"
