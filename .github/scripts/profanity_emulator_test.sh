@@ -53,7 +53,7 @@ shot() {
 tap_text() {
   # $1 = exact visible text, $2 = label. Scrolls up to 6 times looking for it.
   local text="$1" label="$2" i xml coords
-  for i in 1 2 3 4 5 6; do
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
     xml="$(dump_ui "$label-$i")"
     coords="$(python3 - "$xml" "$text" <<'PY'
 import re, sys
