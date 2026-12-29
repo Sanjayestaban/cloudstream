@@ -151,6 +151,10 @@ if [ "${PLAYBACK_STARTED:-0}" = "1" ]; then
   tap_text "Got it" "fullscreen-gotit2" || true
 fi
 
+# Back from player lands below Profanity section; scroll back up first
+adb shell input swipe 540 700 540 1700 400; sleep 1
+adb shell input swipe 540 700 540 1700 400; sleep 1
+adb shell input swipe 540 700 540 1700 400; sleep 1
 # --- Export edited test clip (asserted) -------------------------------------
 if tap_text "Export Edited Test Clip" "find-export"; then
   note "export tapped; waiting for render + share chooser"
