@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.widget.Toast
 import androidx.media3.common.Player
 import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.ExoPlayer
@@ -262,7 +263,16 @@ class ProfanityMuteController(
         subtitleLoadJob?.cancel()
         subtitleLoadJob = scope.launch {
             val rawText = runCatching { fetchSubtitleText(url, headers) }
-                .onFailure { Log.w(TAG, "Failed to load subtitle for profanity filter: $url", it) }
+                .onFailure {
+                    Log.w(TAG, "Failed to load subtitle for profanity filter: $url", it)
+                    mainHandler.post {
+                        Toast.makeText(
+                            context,
+                            "Profanity filter: subtitle fetch failed",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
                 .getOrNull()
                 ?: return@launch
 
@@ -315,6 +325,11 @@ class ProfanityMuteController(
     private fun applyIntervals(intervals: List<SubtitleProfanityParser.MuteInterval>) {
         muteIntervals = intervals
         Log.d(TAG, "Loaded ${intervals.size} profanity mute interval(s) (buffer=${bufferMs}ms)")
+        Toast.makeText(
+            context,
+            "Profanity filter: ${intervals.size} mute(s) loaded",
+            Toast.LENGTH_SHORT
+        ).show()
         val activePlayer = player ?: return
         if (isFilterEnabled && intervals.isNotEmpty() && activePlayer.isPlaying) {
             evaluateNow()
