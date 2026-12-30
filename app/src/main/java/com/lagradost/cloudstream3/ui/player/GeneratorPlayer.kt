@@ -925,7 +925,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             // Source claimed English subs (e.g. Phisher repo) but fetch may
             // fail / yield nothing: recheck shortly, force pull if not ok.
             ioSafe {
-                kotlinx.coroutines.delay(10_000)
+                kotlinx.coroutines.delay(3_000)
                 val ok = context?.let {
                     androidx.preference.PreferenceManager.getDefaultSharedPreferences(it)
                         .getBoolean("profanity_filter_last_subtitle_ok", false)
