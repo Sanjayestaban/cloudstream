@@ -908,7 +908,7 @@ class GeneratorPlayer : FullScreenPlayer() {
      * subtitle providers (OpenSubtitles etc.) by title + ids and selects
      * the first English result.
      */
-    private fun autoPullSubtitles() {
+    private fun autoPullSubtitles(force: Boolean = false) {
         val enabled = context?.let {
             androidx.preference.PreferenceManager.getDefaultSharedPreferences(it)
                 .getBoolean("profanity_filter_auto_pull_subtitles", true)
@@ -920,7 +920,22 @@ class GeneratorPlayer : FullScreenPlayer() {
                 (it.languageCode?.startsWith("en") == true || it.name.contains("english", true))
         }
         context?.let { com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityLog.log(it, "auto-pull: existing=${existing.size} usable=$hasUsable") }
-        if (hasUsable) return
+        if (hasUsable && !force) {
+            // Source claimed English subs (e.g. Phisher repo) but fetch may
+            // fail / yield nothing: recheck shortly, force pull if not ok.
+            ioSafe {
+                kotlinx.coroutines.delay(10_000)
+                val ok = context?.let {
+                    androidx.preference.PreferenceManager.getDefaultSharedPreferences(it)
+                        .getBoolean("profanity_filter_last_subtitle_ok", false)
+                } ?: false
+                if (!ok) {
+                    context?.let { com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityLog.log(it, "auto-pull: source subs not ok, forcing pull") }
+                    runOnMainThread { autoPullSubtitles(force = true) }
+                }
+            }
+            return
+        }
         val response = viewModel.state.generatorState?.response
         val meta = getMetaData()
         val query = meta.name ?: response?.name ?: return

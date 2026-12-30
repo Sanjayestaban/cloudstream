@@ -274,6 +274,8 @@ class ProfanityMuteController(
                 .onFailure {
                     Log.w(TAG, "Failed to load subtitle for profanity filter: $url", it)
                     ProfanityLog.log(context, "subtitle fetch failed: $url (${it.message})")
+                    androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).edit()
+                        .putBoolean("profanity_filter_last_subtitle_ok", false).apply()
                     mainHandler.post {
                         Toast.makeText(
                             context,
@@ -345,6 +347,8 @@ class ProfanityMuteController(
             "Profanity filter: ${intervals.size} mute(s) loaded",
             Toast.LENGTH_SHORT
         ).show()
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).edit()
+            .putBoolean("profanity_filter_last_subtitle_ok", true).apply()
         ProfanityLog.log(context, "intervals loaded: ${intervals.size} " +
             intervals.take(20).joinToString { "${it.startMs}-${it.endMs}(${it.dubForm})" })
         val activePlayer = player ?: return
