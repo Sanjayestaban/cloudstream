@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3.ui.player.profanityfilter
 
 import android.content.Context
+import android.util.Log
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -20,6 +21,7 @@ object ProfanityLog {
             if (f.exists() && f.length() > MAX_BYTES) f.writeText("")
             val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
             f.appendText("[$stamp] $message\n")
+            Log.i("ProfanityFilter", message)
         } catch (e: Exception) {
             // Diagnostics must never break playback.
         }
