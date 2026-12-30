@@ -915,6 +915,7 @@ class GeneratorPlayer : FullScreenPlayer() {
         } ?: true
         if (!enabled) return
         val existing = viewModel.state.subtitles
+        val selectionAtStart = viewModel.state.subtitles.map { it.url }.toSet()
         val hasUsable = existing.any {
             it.origin != SubtitleOrigin.EMBEDDED_IN_VIDEO &&
                 (it.languageCode?.startsWith("en") == true || it.name.contains("english", true))
@@ -990,7 +991,12 @@ class GeneratorPlayer : FullScreenPlayer() {
                 context?.let { com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityLog.log(it, "auto-pull: ${provider.name} picked=${pick.name} subtitles=${subtitles.size}") }
                 if (subtitles.isEmpty()) continue
                 runOnMainThread {
-                    addAndSelectSubtitles(*subtitles.toTypedArray())
+                    // Manual override wins: if user picked subs meanwhile, abort.
+                    if (viewModel.state.subtitles.map { it.url }.toSet() != selectionAtStart) {
+                        context?.let { com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityLog.log(it, "auto-pull: manual selection meanwhile, aborting auto-select") }
+                    } else {
+                        addAndSelectSubtitles(*subtitles.toTypedArray())
+                    }
                 }
                 return@ioSafe
             }
