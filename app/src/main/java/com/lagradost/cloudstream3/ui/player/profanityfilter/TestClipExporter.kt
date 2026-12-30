@@ -90,7 +90,7 @@ object TestClipExporter {
                         (interval.dubForm == "base" && !f.name.contains("_"))
                 }?.toList().orEmpty()
             }
-            val clip = candidates.randomOrNull() ?: return
+            val clip = candidates.getOrNull(kotlin.math.abs(root.hashCode()) % maxOf(1, candidates.size)) ?: return
             val (dubPcm, dubRate, dubChannels) = decodeToPcm(clip) ?: return
             val dubFrames = dubPcm.size / dubChannels
             val windowFrames = ((interval.endMs - interval.startMs) * sampleRate / 1000).toInt()

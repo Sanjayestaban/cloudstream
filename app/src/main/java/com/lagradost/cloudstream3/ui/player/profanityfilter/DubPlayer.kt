@@ -94,6 +94,9 @@ class DubPlayer(context: Context) {
     private val soundNames = ArrayList<String>()
     private val soundDurationsMs = ArrayList<Long>()
     private var lastPlayedIndex = -1
+    // Session lock: one replacement per root per playback session, chosen
+    // randomly from the phonetic pool once, then consistent (TV-edit style).
+    private val sessionChoice = mutableMapOf<String, String>()
     private var prepared = false
 
     fun prepare() {
@@ -158,9 +161,13 @@ class DubPlayer(context: Context) {
         // ("fucking" -> "fudging"), falling back to base exclamations.
         // Curated single-word mapping: shit -> shoot, never a phrase.
         val root = dubRoot(word)
-        val poolWords = DUB_POOLS[root] ?: listOfNotNull(
+        val allPoolWords = DUB_POOLS[root] ?: listOfNotNull(
             SINGLE_WORD_MAP[root] ?: SINGLE_WORD_MAP[word.lowercase()]
         )
+        val chosen = sessionChoice.getOrPut(root) {
+            if (allPoolWords.isEmpty()) "" else allPoolWords[Random.nextInt(allPoolWords.size)]
+        }
+        val poolWords = if (chosen.isEmpty()) allPoolWords else listOf(chosen)
         val single = soundIds.indices.filter { idx ->
             poolWords.any { soundNames[idx] == "orig_single_$it.mp3" }
         }
