@@ -322,7 +322,8 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
             if (header == null) return
             val pairList = getPairList(header)
             for ((button, types) in pairList) {
-                val isValid = validTypes.any { types.contains(it) }
+                // Family-friendly fork: NSFW chip never shows.
+                val isValid = !types.contains(TvType.NSFW) && validTypes.any { types.contains(it) }
                 button?.isVisible = isValid
             }
         }

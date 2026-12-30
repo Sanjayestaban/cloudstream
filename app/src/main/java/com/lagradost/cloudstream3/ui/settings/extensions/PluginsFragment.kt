@@ -193,7 +193,7 @@ class PluginsFragment : BaseFragment<FragmentPluginsBinding>(
             bindChips(
                 binding.tvtypesChipsScroll.tvtypesChips,
                 emptyList(),
-                TvType.entries.toList(),
+                TvType.entries.filter { it != TvType.NSFW },
                 callback = { list ->
                     pluginViewModel.tvTypes.clear()
                     pluginViewModel.tvTypes.addAll(list.map { it.name })

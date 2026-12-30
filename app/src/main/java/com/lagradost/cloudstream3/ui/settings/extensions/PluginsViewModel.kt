@@ -163,6 +163,10 @@ class PluginsViewModel : ViewModel() {
         Log.i(TAG, "handlePluginAction = ${repositoryUrls}, $pluginWrapper, $isLocal")
 
         if (activity == null) return@ioSafe
+        if (pluginWrapper.plugin.tvTypes?.contains(TvType.NSFW.name) == true) {
+            runOnMainThread { showToast("Blocked by NSFW guard", Toast.LENGTH_SHORT) }
+            return@ioSafe
+        }
         val (_, repositoryData, metadata) = pluginWrapper
 
         val file = if (isLocal) File(pluginWrapper.plugin.url) else getPluginPath(
@@ -201,9 +205,8 @@ class PluginsViewModel : ViewModel() {
     }
 
     private suspend fun updatePluginListPrivate(context: Context, repositories: List<RepositoryData>) {
-        val isAdult = PreferenceManager.getDefaultSharedPreferences(context)
-            .getStringSet(context.getString(R.string.prefer_media_type_key), emptySet())
-            ?.contains(TvType.NSFW.ordinal.toString()) == true
+        // Family-friendly fork: NSFW guard always on.
+        val isAdult = false
 
         val plugins = repositories.flatMap { repositoryUrl ->
             getPlugins(repositoryUrl)
