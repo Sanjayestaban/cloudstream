@@ -388,8 +388,12 @@ class ProfanityMuteController(
         val shouldMute = activeInterval != null || cueMuting
         if (shouldMute && !isCurrentlyMuted) {
             if (keepBackground) {
-                // Remove dialogue only; music/effects keep playing.
                 DialogueSuppressor.active = true
+                // Belt: suppressor alone leaked dialogue in Revyl (dub over swear).
+                // Duck volume hard too; background returns after window.
+                savedVolume = activePlayer.volume
+                activePlayer.volume = 0f
+                mutedViaVolume = true
             } else {
                 // Capture the exact pre-mute volume only when transitioning unmuted -> muted.
                 savedVolume = activePlayer.volume
