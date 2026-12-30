@@ -544,6 +544,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             hasRequestedStamps = false
 
         loadExtractorJob(link.first)
+        autoPullSubtitles()
         // load player
         context?.let { ctx ->
             val (url, uri) = link
@@ -898,6 +899,67 @@ class GeneratorPlayer : FullScreenPlayer() {
                 MimeTypes.APPLICATION_SUBRIP,
             )
         )
+    }
+
+    /**
+     * Family-friendly fork: automatically pull subtitles for the selected
+     * title when the source ships none usable, instead of making the user
+     * fight the subtitle menu / flip sources. Searches the built-in
+     * subtitle providers (OpenSubtitles etc.) by title + ids and selects
+     * the first English result.
+     */
+    private fun autoPullSubtitles() {
+        val existing = viewModel.state.subtitles
+        val hasUsable = existing.any {
+            it.origin != SubtitleOrigin.EMBEDDED_IN_VIDEO &&
+                (it.languageCode?.startsWith("en") == true || it.name.contains("english", true))
+        }
+        if (hasUsable) return
+        val response = viewModel.state.generatorState?.response
+        val meta = getMetaData()
+        val query = meta.name ?: response?.name ?: return
+        ioSafe {
+            val search = AbstractSubtitleEntities.SubtitleSearch(
+                query = query,
+                imdbId = response?.getImdbId(),
+                tmdbId = response?.getTMDbId()?.toIntOrNull(),
+                malId = response?.getMalId()?.toIntOrNull(),
+                aniListId = response?.getAniListId()?.toIntOrNull(),
+                epNumber = meta.episode,
+                seasonNumber = meta.season,
+                lang = "en",
+                year = response?.year
+            )
+            for (provider in subsProviders) {
+                val results = when (val r = Resource.fromResult(provider.search(search))) {
+                    is Resource.Success -> r.value
+                    else -> emptyList()
+                }
+                val pick = results.firstOrNull {
+                    it.lang.startsWith("en") && !it.isHearingImpaired
+                } ?: results.firstOrNull { it.lang.startsWith("en") } ?: continue
+                val resource = when (val r = Resource.fromResult(provider.resource(pick))) {
+                    is Resource.Success -> r.value
+                    else -> continue
+                }
+                val subtitles = resource.getSubtitles().map { res ->
+                    SubtitleData(
+                        originalName = res.name ?: getName(pick, true),
+                        nameSuffix = "auto",
+                        url = res.url,
+                        origin = res.origin,
+                        mimeType = res.url.toSubtitleMimeType(),
+                        headers = pick.headers,
+                        languageCode = pick.lang
+                    )
+                }
+                if (subtitles.isEmpty()) continue
+                runOnMainThread {
+                    addAndSelectSubtitles(*subtitles.toTypedArray())
+                }
+                return@ioSafe
+            }
+        }
     }
 
     @MainThread
