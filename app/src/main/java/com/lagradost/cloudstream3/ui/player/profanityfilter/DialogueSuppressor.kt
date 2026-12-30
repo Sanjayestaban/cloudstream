@@ -73,8 +73,8 @@ class DialogueSuppressorProcessor : AudioProcessor {
         }
         val bytesPerSample = if (isFloat) 4 else 2
         val frameCount = remaining / (channelCount * bytesPerSample)
-        // ~30 ms ramp to avoid clicks.
-        val step = 1f / (sampleRate * 0.03f).coerceAtLeast(1f)
+        // ~80 ms ramp to avoid clicks/abrupt breaks.
+        val step = 1f / (sampleRate * 0.08f).coerceAtLeast(1f)
         repeat(frameCount) {
             mix = when {
                 mix < target -> minOf(target, mix + step)

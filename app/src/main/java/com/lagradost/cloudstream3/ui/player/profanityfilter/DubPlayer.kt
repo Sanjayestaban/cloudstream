@@ -184,7 +184,7 @@ class DubPlayer(context: Context) {
             1f
         }
         val rate = warp.coerceIn(0.5f, 2f)
-        pool.play(soundIds[index], 0.7f, 0.7f, 1, 0, rate)
+        pool.play(soundIds[index], 0.5f, 0.5f, 1, 0, rate)
     }
 
     fun release() {

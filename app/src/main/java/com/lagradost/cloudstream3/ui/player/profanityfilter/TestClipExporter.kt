@@ -38,10 +38,13 @@ object TestClipExporter {
         for (interval in intervals) {
             val startFrame = (interval.startMs * sampleRate / 1000).toInt()
             val endFrame = (interval.endMs * sampleRate / 1000).toInt()
+            val fadeFrames = sampleRate * 40 / 1000
             for (frame in startFrame until endFrame) {
+                val edge = minOf(frame - startFrame, endFrame - 1 - frame)
+                val gain = if (edge >= fadeFrames) 0f else 1f - edge.toFloat() / fadeFrames
                 for (ch in 0 until channels) {
                     val idx = frame * channels + ch
-                    if (idx in pcm.indices) pcm[idx] = 0
+                    if (idx in pcm.indices) pcm[idx] = (pcm[idx] * gain).toInt().toShort()
                 }
             }
             if (config.dubReplacements) {
@@ -89,17 +92,26 @@ object TestClipExporter {
             }
             val clip = candidates.randomOrNull() ?: return
             val (dubPcm, dubRate, dubChannels) = decodeToPcm(clip) ?: return
-            val startFrame = (interval.startMs * sampleRate / 1000).toInt()
             val dubFrames = dubPcm.size / dubChannels
             val windowFrames = ((interval.endMs - interval.startMs) * sampleRate / 1000).toInt()
-            for (i in 0 until minOf(dubFrames, windowFrames)) {
+            val dubOutFrames = dubFrames * sampleRate / dubRate
+            val startFrame = (interval.startMs * sampleRate / 1000).toInt() +
+                maxOf(0, (windowFrames - dubOutFrames) / 2)
+            // Normalize dub loudness toward dialogue level, fade edges.
+            var sumSq = 0.0
+            for (v in dubPcm) sumSq += v.toDouble() * v
+            val rms = kotlin.math.sqrt(sumSq / maxOf(1, dubPcm.size))
+            val dubGain = if (rms > 0) (1800.0 / rms).coerceIn(0.1, 0.6).toFloat() else 0.4f
+            val fade = sampleRate * 25 / 1000
+            for (i in 0 until minOf(dubOutFrames, windowFrames)) {
                 val srcFrame = i * dubRate / sampleRate
                 if (srcFrame >= dubFrames) break
                 for (ch in 0 until channels) {
                     val srcCh = if (dubChannels == 1) 0 else minOf(ch, dubChannels - 1)
                     val idx = (startFrame + i) * channels + ch
                     if (idx !in pcm.indices) continue
-                    val mixed = pcm[idx] + (dubPcm[srcFrame * dubChannels + srcCh] * 0.4f).toInt()
+                    val env = minOf(1f, minOf(i, dubOutFrames - 1 - i).toFloat() / fade)
+                    val mixed = pcm[idx] + (dubPcm[srcFrame * dubChannels + srcCh] * dubGain * env).toInt()
                     pcm[idx] = mixed.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                 }
             }
