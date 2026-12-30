@@ -182,6 +182,24 @@ object SettingsPlayerScreen : SearchableSettings {
                             }
                         },
                     ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.profanity_filter_official_repo_title),
+                        subtitle = stringResource(R.string.profanity_filter_official_repo_summary),
+                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                        onClick = {
+                            ioSafe {
+                                com.lagradost.cloudstream3.plugins.RepositoryManager.addRepository(
+                                    com.lagradost.cloudstream3.ui.settings.extensions.RepositoryData(
+                                        "Official Extensions",
+                                        "https://raw.githubusercontent.com/recloudstream/extensions/master/repo.json"
+                                    )
+                                )
+                                activity?.runOnUiThread {
+                                    android.widget.Toast.makeText(activity, "Official extensions repo added", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        },
+                    ),
                     Preference.PreferenceItem.EditTextPreference(
                         preference = settings.player.profanityFilterTestUrl,
                         title = stringResource(R.string.profanity_filter_test_url_title),
