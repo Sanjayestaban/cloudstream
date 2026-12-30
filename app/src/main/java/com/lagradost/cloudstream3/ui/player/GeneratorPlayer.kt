@@ -919,6 +919,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             it.origin != SubtitleOrigin.EMBEDDED_IN_VIDEO &&
                 (it.languageCode?.startsWith("en") == true || it.name.contains("english", true))
         }
+        context?.let { com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityLog.log(it, "auto-pull: existing=${existing.size} usable=$hasUsable") }
         if (hasUsable) return
         val response = viewModel.state.generatorState?.response
         val meta = getMetaData()
@@ -940,6 +941,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                     is Resource.Success -> r.value
                     else -> emptyList()
                 }
+                context?.let { com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityLog.log(it, "auto-pull: ${provider.name} results=${results.size} query=$query") }
                 val pick = results.firstOrNull {
                     it.lang.startsWith("en") && !it.isHearingImpaired
                 } ?: results.firstOrNull { it.lang.startsWith("en") } ?: continue
@@ -958,6 +960,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                         languageCode = pick.lang
                     )
                 }
+                context?.let { com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityLog.log(it, "auto-pull: ${provider.name} subtitles=${subtitles.size}") }
                 if (subtitles.isEmpty()) continue
                 runOnMainThread {
                     addAndSelectSubtitles(*subtitles.toTypedArray())
