@@ -46,4 +46,6 @@
     <string name="profanity_filter_transcription_summary">Experimental: listen ahead and mute when no subtitle track works</string>
     <string name="profanity_filter_archive_title">Archive Movie Stress Test</string>
     <string name="profanity_filter_archive_summary">Stream Angel and the Badman (1947) from Internet Archive with subtitles</string>
+    <string name="profanity_filter_official_repo_title">Add Official Extensions Repo</string>
+    <string name="profanity_filter_official_repo_summary">Add recloudstream/extensions (Internet Archive, YouTube and other open providers)</string>
 </resources>
