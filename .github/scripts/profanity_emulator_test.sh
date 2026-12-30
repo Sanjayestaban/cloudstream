@@ -167,6 +167,7 @@ else
 fi
 
 # --- Scrubbed MP4 transcode assertion ---------------------------------------
+EXT="/sdcard/Android/data/$PKG/files"
 sleep 5
 adb pull "$EXT/profanity-filter.log" "$OUT/profanity-filter.log" >/dev/null 2>&1 || true
 if grep -q "scrubbed test mp4: 2 mutes" "$OUT/profanity-filter.log" 2>/dev/null; then
