@@ -511,6 +511,15 @@ class GeneratorPlayer : FullScreenPlayer() {
 
     private fun loadLink(link: VideoLink?, sameEpisode: Boolean) {
         if (link == null) return
+        context?.let { ctx ->
+            val reason = com.lagradost.cloudstream3.ui.player.profanityfilter.NsfwGuard.prescreen(
+                ctx, viewModel.state.generatorState?.response, getMetaData().name
+            )
+            if (reason != null) {
+                android.widget.Toast.makeText(ctx, "Blocked by NSFW guard ($reason)", android.widget.Toast.LENGTH_LONG).show()
+                return
+            }
+        }
         isPlayerActive.set(true)
         // manage UI
         binding?.playerLoadingOverlay?.isVisible = false

@@ -1198,7 +1198,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
         val settingsForProvider = SettingsJson()
         settingsForProvider.enableAdult =
-            settingsManager.getBoolean(getString(R.string.enable_nsfw_on_providers_key), false)
+            settingsManager.getBoolean(getString(R.string.enable_nsfw_on_providers_key), false) &&
+                !settingsManager.getBoolean("profanity_filter_block_nsfw", true)
 
         MainAPI.settingsForProvider = settingsForProvider
 

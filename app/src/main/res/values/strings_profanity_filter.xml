@@ -48,4 +48,6 @@
     <string name="profanity_filter_official_repo_summary">Add recloudstream/extensions (Internet Archive, YouTube and other open providers)</string>
     <string name="profanity_filter_scrubbed_title">Download Scrubbed Version</string>
     <string name="profanity_filter_scrubbed_summary">Download last played stream with mutes/dubs baked in (direct-file streams)</string>
+    <string name="profanity_filter_block_nsfw_title">Block NSFW Content</string>
+    <string name="profanity_filter_block_nsfw_summary">Strip adult providers/results and prescreen media before playback</string>
 </resources>

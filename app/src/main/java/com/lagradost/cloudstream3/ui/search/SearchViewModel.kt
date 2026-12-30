@@ -237,7 +237,7 @@ class SearchViewModel : ViewModel() {
                     if (search is Resource.Success) {
                         val searchValue = search.value
                         expandableSearches[a.name] =
-                            ExpandableSearchList(searchValue.items, 1, searchValue.hasNext)
+                            ExpandableSearchList(com.lagradost.cloudstream3.ui.player.profanityfilter.NsfwGuard.filterSearch(searchValue.items), 1, searchValue.hasNext)
                     }
 
                     _currentSearch.postValue(expandableSearches)
