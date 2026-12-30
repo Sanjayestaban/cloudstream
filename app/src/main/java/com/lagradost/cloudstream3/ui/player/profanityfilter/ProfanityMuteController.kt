@@ -38,6 +38,8 @@ class ProfanityMuteController(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var subtitleLoadJob: Job? = null
+    private var loadingUrl: String? = null
+    private var loadedUrl: String? = null
 
     private var player: ExoPlayer? = null
 
@@ -238,8 +240,9 @@ class ProfanityMuteController(
      * Clears currently loaded mute intervals and restores volume immediately.
      */
     fun clearIntervals() {
-        subtitleLoadJob?.cancel()
-        subtitleLoadJob = null
+        // Do not cancel in-flight subtitle load: player reloads call this repeatedly
+        // and were killing applyIntervals before mutes ever loaded (Revyl Deadpool).
+        loadedUrl = null
         muteIntervals = emptyList()
         stopPolling()
         restoreVolumeIfMuted()
@@ -266,8 +269,9 @@ class ProfanityMuteController(
             return
         }
 
+        if (url == loadingUrl || (url == loadedUrl && muteIntervals.isNotEmpty())) return
+        loadingUrl = url
         val formatHint = SubtitleProfanityParser.formatFromHint(mimeTypeOrName ?: url)
-        clearIntervals()
         subtitleLoadJob?.cancel()
         subtitleLoadJob = scope.launch {
             val rawText = runCatching { fetchSubtitleText(url, headers) }
@@ -300,6 +304,8 @@ class ProfanityMuteController(
                 precise = config.preciseMuting
             )
             withContext(Dispatchers.Main.immediate) {
+                loadedUrl = url
+                loadingUrl = null
                 applyIntervals(intervals)
             }
         }
