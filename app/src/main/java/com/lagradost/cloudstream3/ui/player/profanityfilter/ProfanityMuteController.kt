@@ -338,6 +338,7 @@ class ProfanityMuteController(
 
     private fun applyIntervals(intervals: List<SubtitleProfanityParser.MuteInterval>) {
         muteIntervals = intervals
+        ScrubbedDownloader.recordIntervals(context, intervals)
         Log.d(TAG, "Loaded ${intervals.size} profanity mute interval(s) (buffer=${bufferMs}ms)")
         Toast.makeText(
             context,

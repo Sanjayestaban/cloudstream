@@ -2183,6 +2183,9 @@ class CS3IPlayer : IPlayer {
             }
 
             currentLink = link
+            com.lagradost.cloudstream3.ui.player.profanityfilter.ScrubbedDownloader.recordStream(
+                context, link.name, link.url, link.type.name, link.headers
+            )
 
 
             val mediaItems = when (link) {
