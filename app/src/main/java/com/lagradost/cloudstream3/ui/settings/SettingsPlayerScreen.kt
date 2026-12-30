@@ -200,41 +200,6 @@ object SettingsPlayerScreen : SearchableSettings {
                         enabled = profanityFilterEnabled,
                     ),
                     Preference.PreferenceItem.TextPreference(
-                        title = stringResource(R.string.profanity_filter_scrubbed_title),
-                        subtitle = stringResource(R.string.profanity_filter_scrubbed_summary),
-                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
-                        onClick = {
-                            activity?.let { act ->
-                                Thread {
-                                    val result = com.lagradost.cloudstream3.ui.player.profanityfilter.ScrubbedDownloader
-                                        .downloadScrubbed(act) { msg ->
-                                            act.runOnUiThread {
-                                                android.widget.Toast.makeText(act, msg, android.widget.Toast.LENGTH_SHORT).show()
-                                            }
-                                        }
-                                    act.runOnUiThread {
-                                        when (result) {
-                                            is com.lagradost.cloudstream3.ui.player.profanityfilter.ScrubbedDownloader.Result.Done -> {
-                                                android.widget.Toast.makeText(act, "Scrubbed download done: ${result.mutes} mutes", android.widget.Toast.LENGTH_LONG).show()
-                                                val uri = androidx.core.content.FileProvider.getUriForFile(act, act.packageName + ".provider", result.file)
-                                                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                                    type = "video/mp4"
-                                                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                                                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                                }
-                                                act.startActivity(android.content.Intent.createChooser(intent, "Share scrubbed video"))
-                                            }
-                                            is com.lagradost.cloudstream3.ui.player.profanityfilter.ScrubbedDownloader.Result.Unsupported ->
-                                                android.widget.Toast.makeText(act, result.reason, android.widget.Toast.LENGTH_LONG).show()
-                                            is com.lagradost.cloudstream3.ui.player.profanityfilter.ScrubbedDownloader.Result.Failed ->
-                                                android.widget.Toast.makeText(act, "Scrubbed download failed: ${result.reason}", android.widget.Toast.LENGTH_LONG).show()
-                                        }
-                                    }
-                                }.start()
-                            }
-                        },
-                    ),
-                    Preference.PreferenceItem.TextPreference(
                         title = stringResource(R.string.profanity_filter_export_title),
                         subtitle = stringResource(R.string.profanity_filter_export_summary),
                         icon = painterResource(R.drawable.ic_outline_subtitles_24),
