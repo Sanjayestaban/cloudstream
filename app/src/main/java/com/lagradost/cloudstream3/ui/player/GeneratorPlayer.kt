@@ -942,13 +942,25 @@ class GeneratorPlayer : FullScreenPlayer() {
                     else -> emptyList()
                 }
                 context?.let { com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityLog.log(it, "auto-pull: ${provider.name} results=${results.size} query=$query") }
-                val pick = results.firstOrNull {
-                    it.lang.startsWith("en") && !it.isHearingImpaired
-                } ?: results.firstOrNull { it.lang.startsWith("en") } ?: continue
-                val resource = when (val r = Resource.fromResult(provider.resource(pick))) {
-                    is Resource.Success -> r.value
-                    else -> continue
+                // Jellyfin-style ranking: English, non-HI, year/season/episode
+                // match, title match. Try top candidates until one loads.
+                val ranked = results.filter { it.lang.startsWith("en") }.sortedByDescending { e ->
+                    var score = 0
+                    if (!e.isHearingImpaired) score += 40
+                    if (e.year != null && e.year == response?.year) score += 25
+                    if (e.seasonNumber != null && e.seasonNumber == meta.season) score += 15
+                    if (e.epNumber != null && e.epNumber == meta.episode) score += 15
+                    if (e.name.contains(query, true)) score += 10
+                    score
                 }
+                var pick: AbstractSubtitleEntities.SubtitleEntity? = null
+                var resource: com.lagradost.cloudstream3.subtitles.SubtitleResource? = null
+                for (candidate in ranked.take(3)) {
+                    val r = Resource.fromResult(provider.resource(candidate))
+                    if (r is Resource.Success) { pick = candidate; resource = r.value; break }
+                    context?.let { com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityLog.log(it, "auto-pull: ${provider.name} candidate failed ${candidate.name}") }
+                }
+                if (pick == null || resource == null) continue
                 val subtitles = resource.getSubtitles().map { res ->
                     SubtitleData(
                         originalName = res.name ?: getName(pick, true),
@@ -960,7 +972,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                         languageCode = pick.lang
                     )
                 }
-                context?.let { com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityLog.log(it, "auto-pull: ${provider.name} subtitles=${subtitles.size}") }
+                context?.let { com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityLog.log(it, "auto-pull: ${provider.name} picked=${pick.name} subtitles=${subtitles.size}") }
                 if (subtitles.isEmpty()) continue
                 runOnMainThread {
                     addAndSelectSubtitles(*subtitles.toTypedArray())
