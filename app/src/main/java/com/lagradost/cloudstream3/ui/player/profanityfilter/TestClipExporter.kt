@@ -54,6 +54,17 @@ object TestClipExporter {
         )
         writeWav(out, pcm, sampleRate, channels)
         ProfanityLog.log(context, "exported edited test clip: ${intervals.size} mutes -> ${out.name}")
+        // Also exercise the scrubbed-download transcode path on the bundled
+        // clip so emulator CI proves it end to end.
+        ScrubbedDownloader.recordIntervals(context, intervals)
+        when (val scrubbed = ScrubbedDownloader.scrubFile(context, video)) {
+            is ScrubbedDownloader.Result.Done ->
+                ProfanityLog.log(context, "scrubbed test mp4: ${scrubbed.mutes} mutes -> ${scrubbed.file.name} ${scrubbed.file.length()} bytes")
+            is ScrubbedDownloader.Result.Unsupported ->
+                ProfanityLog.log(context, "scrubbed test mp4 unsupported: ${scrubbed.reason}")
+            is ScrubbedDownloader.Result.Failed ->
+                ProfanityLog.log(context, "scrubbed test mp4 failed: ${scrubbed.reason}")
+        }
         return out
     }
 

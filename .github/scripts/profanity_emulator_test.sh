@@ -166,6 +166,15 @@ else
   fail "Export Edited Test Clip entry not found"
 fi
 
+# --- Scrubbed MP4 transcode assertion ---------------------------------------
+sleep 5
+adb pull "$EXT/profanity-filter.log" "$OUT/profanity-filter.log" >/dev/null 2>&1 || true
+if grep -q "scrubbed test mp4: 2 mutes" "$OUT/profanity-filter.log" 2>/dev/null; then
+  note "PASS: scrubbed MP4 transcode recorded 2 mutes"
+else
+  fail "scrubbed MP4 transcode not recorded in filter log"
+fi
+
 # --- Collect filter log + exported WAV --------------------------------------
 EXT="/sdcard/Android/data/$PKG/files"
 adb pull "$EXT/profanity-filter.log" "$OUT/profanity-filter.log" >/dev/null 2>&1 || true
