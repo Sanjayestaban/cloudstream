@@ -107,6 +107,25 @@ object ScrubbedDownloader {
         }
     }
 
+    /** Scrub an already-downloaded file (existing Download button flow). */
+    fun scrubFile(context: Context, source: File): Result {
+        val record = readRecord(context)
+        val intervals = ArrayList<SubtitleProfanityParser.MuteInterval>()
+        val arr = record?.optJSONArray("intervals") ?: JSONArray()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            intervals.add(SubtitleProfanityParser.MuteInterval(
+                o.optLong("s"), o.optLong("e"), o.optString("f", "base"), o.optString("w")))
+        }
+        if (intervals.isEmpty()) return Result.Failed("No mute windows recorded - play it once with subtitles first")
+        return try {
+            val out = File(context.getExternalFilesDir(null) ?: context.filesDir,
+                "scrubbed-" + source.nameWithoutExtension + ".mp4")
+            transcode(context, source, out, intervals)
+            Result.Done(out, intervals.size)
+        } catch (e: Exception) { Result.Failed(e.message ?: "scrub failed") }
+    }
+
     private fun download(url: String, headers: Map<String, String>, dest: File) {
         var current = url
         repeat(6) {

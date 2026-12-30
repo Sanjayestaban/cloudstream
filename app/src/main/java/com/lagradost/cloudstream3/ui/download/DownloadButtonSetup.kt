@@ -102,11 +102,29 @@ object DownloadButtonSetup {
                         )?.fileLength
                             ?: 0
                     if (length > 0) {
-                        showSnackbar(
-                            act,
-                            R.string.offline_file,
-                            Snackbar.LENGTH_LONG
-                        )
+                        // Long-press a downloaded file: scrubbed copy with
+                        // mutes/dubs baked in (family-friendly fork).
+                        val info = VideoDownloadManager.getDownloadFileInfo(act, click.data.id)
+                        val path = info?.path?.path
+                        if (path != null) {
+                            android.widget.Toast.makeText(act, "Scrubbing downloaded file...", android.widget.Toast.LENGTH_SHORT).show()
+                            Thread {
+                                val result = com.lagradost.cloudstream3.ui.player.profanityfilter.ScrubbedDownloader
+                                    .scrubFile(act, java.io.File(path))
+                                act.runOnUiThread {
+                                    val msg = when (result) {
+                                        is com.lagradost.cloudstream3.ui.player.profanityfilter.ScrubbedDownloader.Result.Done ->
+                                            "Scrubbed copy saved: ${result.file.name} (${result.mutes} mutes)"
+                                        is com.lagradost.cloudstream3.ui.player.profanityfilter.ScrubbedDownloader.Result.Unsupported -> result.reason
+                                        is com.lagradost.cloudstream3.ui.player.profanityfilter.ScrubbedDownloader.Result.Failed ->
+                                            "Scrub failed: ${result.reason}"
+                                    }
+                                    android.widget.Toast.makeText(act, msg, android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            }.start()
+                        } else {
+                            showSnackbar(act, R.string.offline_file, Snackbar.LENGTH_LONG)
+                        }
                     }
                 }
             }
