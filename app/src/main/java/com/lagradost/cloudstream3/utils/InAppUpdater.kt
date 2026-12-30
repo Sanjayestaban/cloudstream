@@ -271,6 +271,32 @@ object InAppUpdater {
             return false
         }
 
+        // System notification ping, so the update is noticed even if the
+        // dialog is dismissed.
+        try {
+            val nm = getSystemService(android.content.Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                nm.createNotificationChannel(
+                    android.app.NotificationChannel("fork_updates", "App updates", android.app.NotificationManager.IMPORTANCE_DEFAULT)
+                )
+            }
+            val intent = android.content.Intent(this, this::class.java)
+            val pending = android.app.PendingIntent.getActivity(
+                this, 0, intent,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            val notification = androidx.core.app.NotificationCompat.Builder(this, "fork_updates")
+                .setSmallIcon(R.drawable.ic_outline_subtitles_24)
+                .setContentTitle("CloudStream update available")
+                .setContentText("New build ${update.updateVersion ?: ""} is ready - open the app to update")
+                .setContentIntent(pending)
+                .setAutoCancel(true)
+                .build()
+            nm.notify(0x46524B, notification)
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "update notification failed: ${e.message}")
+        }
+
         runOnUiThread {
             safe {
                 val currentVersion = packageName?.let {

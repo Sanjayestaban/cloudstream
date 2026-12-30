@@ -1998,9 +1998,10 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
 
         handleAppIntent(intent)
 
-        //ioSafe {
-        //    runAutoUpdate()
-        //}
+        // Family-friendly fork: ping on launch when a new build is out.
+        ioSafe {
+            runAutoUpdate()
+        }
 
         FcastManager().init(this, false)
 
