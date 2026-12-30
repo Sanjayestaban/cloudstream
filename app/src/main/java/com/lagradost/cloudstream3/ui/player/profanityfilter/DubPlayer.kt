@@ -76,8 +76,9 @@ internal fun dubRoot(word: String): String {
     for (suffix in listOf("ing", "ers", "er", "ed", "es", "s")) {
         if (w.endsWith(suffix) && w.length > suffix.length + 2) {
             val stem = w.dropLast(suffix.length)
-            if (stem in SINGLE_WORD_MAP || stem + "e" in SINGLE_WORD_MAP) {
-                return if (stem in SINGLE_WORD_MAP) stem else stem + "e"
+            val undoubled = if (stem.length > 2 && stem.last() == stem[stem.length - 2]) stem.dropLast(1) else stem
+            for (candidate in listOf(stem, stem + "e", undoubled, undoubled + "e")) {
+                if (candidate in SINGLE_WORD_MAP || candidate in DUB_POOLS) return candidate
             }
         }
     }
@@ -163,9 +164,10 @@ class DubPlayer(context: Context) {
         val single = soundIds.indices.filter { idx ->
             poolWords.any { soundNames[idx] == "orig_single_$it.mp3" }
         }
-        val candidates = single.ifEmpty { soundIds.indices.filter { soundForms[it] == form } }
-            .ifEmpty { soundIds.indices.filter { soundForms[it] == "base" } }
-            .ifEmpty { soundIds.indices.toList() }
+        // Curated fallback only: any single-word clip, never arbitrary phrases.
+        val candidates = single.ifEmpty {
+            soundIds.indices.filter { soundNames[it].startsWith("orig_single_") }
+        }.ifEmpty { return }
         // Random within the sensible pool, never repeating the last clip.
         var index = candidates[Random.nextInt(candidates.size)]
         if (candidates.size > 1 && index == lastPlayedIndex) {
