@@ -1,7 +1,6 @@
 package com.lagradost.cloudstream3.ui.player.profanityfilter
 
 import android.content.Context
-import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.TvType
@@ -16,8 +15,8 @@ object NsfwGuard {
 
     const val PREF_KEY = "profanity_filter_block_nsfw"
 
-    fun isEnabled(context: Context): Boolean =
-        PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF_KEY, true)
+    // Always on by design; not a user setting.
+    fun isEnabled(context: Context): Boolean = true
 
     // Whole-word adult markers; deliberately specific to avoid false
     // positives on normal titles (e.g. "Sex Education" is a real show -

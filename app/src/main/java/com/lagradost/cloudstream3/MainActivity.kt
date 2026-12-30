@@ -1197,9 +1197,8 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         setLastError(this)
 
         val settingsForProvider = SettingsJson()
-        settingsForProvider.enableAdult =
-            settingsManager.getBoolean(getString(R.string.enable_nsfw_on_providers_key), false) &&
-                !settingsManager.getBoolean("profanity_filter_block_nsfw", true)
+        // NSFW guard is always on in this fork; adult providers never load.
+        settingsForProvider.enableAdult = false
 
         MainAPI.settingsForProvider = settingsForProvider
 
