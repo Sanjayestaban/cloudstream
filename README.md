@@ -1,7 +1,13 @@
-# CloudStream — Profanity Filter Fork 🔇
+# CloudStream — Family Friendly Fork 🔇
 
-A fork of [CloudStream](https://github.com/recloudstream/cloudstream) with
-one added feature: **automatic profanity muting**.
+A **family-friendly, user-friendly** fork of [CloudStream](https://github.com/recloudstream/cloudstream):
+
+- **Automatic profanity muting/dubbing** from subtitles
+- **NSFW guard always on** (not a setting): adult providers never load,
+  adult search results are stripped, and media is prescreened before playback
+- **Download Scrubbed Version**: save the last played stream with
+  mutes/dubs baked into the audio
+- One-tap official extensions repo, built-in litmus test, in-app updates
 
 It reads the selected subtitle track, flags cues containing blocked words,
 and silences the audio for those cues (plus ~250 ms on each side). Three
