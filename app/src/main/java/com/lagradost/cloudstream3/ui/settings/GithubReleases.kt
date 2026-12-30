@@ -37,6 +37,11 @@ object GithubReleases : GithubRepository {
     )
 
     @Serializable
+    private data class GithubBranch(
+        @JsonProperty("commit") @SerialName("commit") val commit: GithubObject,
+    )
+
+    @Serializable
     private data class GithubTag(
         //@JsonProperty("node_id") @SerialName("node_id") val nodeId: String,
         @JsonProperty("object") @SerialName("object") val githubObject: GithubObject,
@@ -55,10 +60,13 @@ object GithubReleases : GithubRepository {
         repository: String,
         tag: String,
     ): String {
+        // Fork: "latest" is a rolling tag created long ago; its tag commit
+        // is stale. Report master head so the update dialog shows the
+        // actual build being offered.
         return app.get(
-            url = "https://api.github.com/repos/$userName/$repository/git/ref/tags/$tag",
+            url = "https://api.github.com/repos/$userName/$repository/branches/master",
             headers = defaultHeaders
-        ).parsed<GithubTag>().githubObject.sha
+        ).parsed<GithubBranch>().commit.sha
     }
 
     @Throws
