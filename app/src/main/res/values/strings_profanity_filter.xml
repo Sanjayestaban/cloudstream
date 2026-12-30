@@ -42,6 +42,8 @@
     <string name="profanity_filter_log_summary">Share the diagnostic log file for testing</string>
     <string name="profanity_filter_export_title">Export Edited Test Clip</string>
     <string name="profanity_filter_export_summary">Render test clip with mutes/dubs baked in and share it</string>
+    <string name="profanity_filter_auto_pull_title">Auto-pull subtitles when none usable</string>
+    <string name="profanity_filter_auto_pull_summary">Search subtitle providers and select English subs automatically; manual choice still wins</string>
     <string name="profanity_filter_transcription_title">Transcribe When No Subtitles</string>
     <string name="profanity_filter_transcription_summary">Experimental: listen ahead and mute when no subtitle track works</string>
     <string name="profanity_filter_official_repo_title">Add Official Extensions Repo</string>

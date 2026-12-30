@@ -909,6 +909,11 @@ class GeneratorPlayer : FullScreenPlayer() {
      * the first English result.
      */
     private fun autoPullSubtitles() {
+        val enabled = context?.let {
+            androidx.preference.PreferenceManager.getDefaultSharedPreferences(it)
+                .getBoolean("profanity_filter_auto_pull_subtitles", true)
+        } ?: true
+        if (!enabled) return
         val existing = viewModel.state.subtitles
         val hasUsable = existing.any {
             it.origin != SubtitleOrigin.EMBEDDED_IN_VIDEO &&
