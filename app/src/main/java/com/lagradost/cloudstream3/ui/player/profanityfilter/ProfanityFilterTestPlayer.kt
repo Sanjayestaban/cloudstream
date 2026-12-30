@@ -188,45 +188,5 @@ object ProfanityFilterTestPlayer {
         }
     }
 
-    /** Internet Archive stress test: long-form public-domain film streamed
-     *  with external SRT, approximating a repo movie (seek/speed/sync). */
-    fun playArchive(activity: Activity) {
-        activity.navigate(
-            R.id.global_to_navigation_player,
-            GeneratorPlayer.newInstance(ArchiveGenerator(), 0)
-        )
-    }
-
-    private class ArchiveGenerator : NoVideoGenerator(TEST_ID) {
-        override suspend fun generateLinks(
-            clearCache: Boolean,
-            sourceTypes: Set<ExtractorLinkType>,
-            callback: (Pair<ExtractorLink?, ExtractorUri?>) -> Unit,
-            subtitleCallback: (SubtitleData) -> Unit,
-            offset: Int,
-            isCasting: Boolean
-        ): Boolean {
-            callback(
-                null to ExtractorUri(
-                    uri = Uri.parse("https://archive.org/download/angel_and_the_badman/angel_and_the_badman.mp4"),
-                    name = "Angel and the Badman (1947) - Archive Test",
-                    id = TEST_ID
-                )
-            )
-            subtitleCallback(
-                SubtitleData(
-                    originalName = "English",
-                    nameSuffix = "archive",
-                    url = "https://archive.org/download/angel_and_the_badman/angel_and_the_badman.asr.srt",
-                    origin = SubtitleOrigin.URL,
-                    mimeType = "application/x-subrip",
-                    headers = emptyMap(),
-                    languageCode = "en"
-                )
-            )
-            return true
-        }
-    }
-
     private const val TEST_ID = 0x50524654 // "PRFT"
 }
