@@ -40,6 +40,8 @@ class ProfanityMuteController(
     private var subtitleLoadJob: Job? = null
     private var loadingUrl: String? = null
     private var loadedUrl: String? = null
+    private var loadGeneration = 0
+    private var loadedKey: String? = null
 
     private var player: ExoPlayer? = null
 
@@ -269,13 +271,16 @@ class ProfanityMuteController(
             return
         }
 
-        if (url == loadingUrl || (url == loadedUrl && muteIntervals.isNotEmpty())) return
-        loadingUrl = url
+        val key = url + "|" + config.toString()
+        if (key == loadingUrl || key == loadedKey) return
+        loadingUrl = key
+        val gen = ++loadGeneration
         val formatHint = SubtitleProfanityParser.formatFromHint(mimeTypeOrName ?: url)
         subtitleLoadJob?.cancel()
         subtitleLoadJob = scope.launch {
             val rawText = runCatching { fetchSubtitleText(url, headers) }
                 .onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
                     Log.w(TAG, "Failed to load subtitle for profanity filter: $url", it)
                     ProfanityLog.log(context, "subtitle fetch failed: $url (${it.message})")
                     androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).edit()
@@ -290,7 +295,7 @@ class ProfanityMuteController(
                 }
                 .getOrNull()
                 ?: run {
-                    withContext(Dispatchers.Main.immediate) { clearIntervals() }
+                    withContext(Dispatchers.Main.immediate) { if (gen == loadGeneration) { loadingUrl = null; clearIntervals() } }
                     return@launch
                 }
             val cueCount = SubtitleProfanityParser.parse(rawText, formatHint).size
@@ -304,7 +309,9 @@ class ProfanityMuteController(
                 precise = config.preciseMuting
             )
             withContext(Dispatchers.Main.immediate) {
+                if (gen != loadGeneration) return@withContext
                 loadedUrl = url
+                loadedKey = key
                 loadingUrl = null
                 applyIntervals(intervals)
             }
