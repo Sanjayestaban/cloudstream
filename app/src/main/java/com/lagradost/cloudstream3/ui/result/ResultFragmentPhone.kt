@@ -925,7 +925,11 @@ open class ResultFragmentPhone : BaseFragment<FragmentResultSwipeBinding>(
 
                         when (click.action) {
                             DOWNLOAD_ACTION_DOWNLOAD -> {
-                                requirePathForActions(listOf(ACTION_DOWNLOAD_EPISODE to ep))
+                                activity?.let { act ->
+                                    DownloadButtonSetup.showDownloadChoice(act) {
+                                        requirePathForActions(listOf(ACTION_DOWNLOAD_EPISODE to ep))
+                                    }
+                                } ?: requirePathForActions(listOf(ACTION_DOWNLOAD_EPISODE to ep))
                             }
 
                             DOWNLOAD_ACTION_LONG_CLICK -> {

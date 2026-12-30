@@ -24,6 +24,38 @@ import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager
 import kotlinx.coroutines.MainScope
 
 object DownloadButtonSetup {
+    /** Native download flow choice: original vs scrubbed copy. */
+    fun showDownloadChoice(activity: android.app.Activity, onOriginal: () -> Unit) {
+        AlertDialog.Builder(activity)
+            .setTitle("Download")
+            .setItems(arrayOf("Download original", "Download scrubbed copy")) { _, which ->
+                if (which == 0) {
+                    onOriginal()
+                } else {
+                    android.widget.Toast.makeText(activity, "Preparing scrubbed copy (play it once first so mute windows are recorded)...", android.widget.Toast.LENGTH_LONG).show()
+                    Thread {
+                        val result = com.lagradost.cloudstream3.ui.player.profanityfilter.ScrubbedDownloader
+                            .downloadScrubbed(activity) { msg ->
+                                activity.runOnUiThread {
+                                    android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        activity.runOnUiThread {
+                            val msg = when (result) {
+                                is com.lagradost.cloudstream3.ui.player.profanityfilter.ScrubbedDownloader.Result.Done ->
+                                    "Scrubbed copy saved: ${result.file.name} (${result.mutes} mutes)"
+                                is com.lagradost.cloudstream3.ui.player.profanityfilter.ScrubbedDownloader.Result.Unsupported -> result.reason
+                                is com.lagradost.cloudstream3.ui.player.profanityfilter.ScrubbedDownloader.Result.Failed ->
+                                    "Scrubbed download failed: ${result.reason}"
+                            }
+                            android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }.start()
+                }
+            }
+            .show()
+    }
+
     fun handleDownloadClick(click: DownloadClickEvent) {
         val id = click.data.id
         when (click.action) {
