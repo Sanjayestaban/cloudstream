@@ -169,6 +169,26 @@ class ProfanityFilterTest {
     }
 
     @Test
+    fun `precise threshold edge 3000ms precise 3001ms whole cue`() {
+        fun srt(end: String) = """
+            1
+            00:00:00,000 --> $end
+            I really do not give a fuck about any of that nonsense at all
+        """.trimIndent()
+        val at3000 = SubtitleProfanityParser.parseAndFindMuteIntervals(
+            srt("00:00:03,000"), regex(), precise = true)
+        val at3001 = SubtitleProfanityParser.parseAndFindMuteIntervals(
+            srt("00:00:03,001"), regex(), precise = true)
+        val whole3001 = SubtitleProfanityParser.parseAndFindMuteIntervals(
+            srt("00:00:03,001"), regex())
+        assertEquals(1, at3000.size)
+        // 3000ms is still precise: window narrower than the cue.
+        assertTrue(at3000[0].endMs - at3000[0].startMs < 3000L)
+        // 3001ms falls back to whole-cue mute.
+        assertEquals(whole3001, at3001)
+    }
+
+    @Test
     fun `dub anchor inside precise window`() {
         val srt = """
             1

@@ -324,15 +324,19 @@ object ScrubbedDownloader {
             val from = maxOf(0L, interval.startMs * sampleRate / 1000 - startFrame).toInt()
             val to = minOf(frames.toLong(), interval.endMs * sampleRate / 1000 - startFrame).toInt()
             for (f in from until to) for (ch in 0 until channels) pcm[f * channels + ch] = 0
-            // Mix dub clip at the estimated word position when known,
-            // else aligned to interval start.
+            // Mix dub clip centered on the estimated word position when
+            // known, else aligned to interval start — same centering as
+            // the exporter (peer review residual C). The from..to loop
+            // below only touches interval frames, so a centered dub never
+            // spills into clean speech.
             val dub = dubCache.getOrPut(interval.dubWord) { loadDub(context, interval) } ?: continue
             val (dubPcm, dubRate, dubChannels) = dub
             val dubFrames = dubPcm.size / dubChannels
             val dubAnchorMs = if (interval.dubAtMs in interval.startMs..interval.endMs) {
                 interval.dubAtMs
             } else interval.startMs
-            val intervalStartFrame = dubAnchorMs * sampleRate / 1000
+            val dubOutFrames = dubFrames.toLong() * sampleRate / dubRate
+            val intervalStartFrame = dubAnchorMs * sampleRate / 1000 - dubOutFrames / 2
             for (f in from until to) {
                 val posInInterval = (startFrame + f - intervalStartFrame).toInt()
                 val srcFrame = posInInterval * dubRate / sampleRate

@@ -112,7 +112,12 @@ object TestClipExporter {
             val rms = kotlin.math.sqrt(sumSq / maxOf(1, dubPcm.size))
             val dubGain = if (rms > 0) (1800.0 / rms).coerceIn(0.1, 0.6).toFloat() else 0.4f
             val fade = sampleRate * 25 / 1000
-            for (i in 0 until minOf(dubOutFrames, windowFrames)) {
+            // Clamp to frames remaining until interval end: an anchor near
+            // the window end must not mix dub past it into clean speech
+            // (peer review residual B).
+            val framesToIntervalEnd =
+                ((interval.endMs * sampleRate / 1000).toInt() - startFrame).coerceAtLeast(0)
+            for (i in 0 until minOf(dubOutFrames, windowFrames, framesToIntervalEnd)) {
                 val srcFrame = i * dubRate / sampleRate
                 if (srcFrame >= dubFrames) break
                 for (ch in 0 until channels) {

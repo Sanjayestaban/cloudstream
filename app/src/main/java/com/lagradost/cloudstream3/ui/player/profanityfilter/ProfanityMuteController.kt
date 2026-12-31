@@ -406,8 +406,12 @@ class ProfanityMuteController(
                 // Mute may cover the whole cue, but the dub lands at the
                 // estimated word position inside it, not the window start.
                 val dubAt = activeInterval?.dubAtMs ?: -1L
+                // dubAt-position is media time; postDelayed is wall-clock.
+                // At 2x the dub would fire late by half the delay, so divide
+                // by playback speed (peer review residual A).
+                val speed = activePlayer.playbackParameters.speed.takeIf { it > 0f } ?: 1f
                 val delayMs = if (activeInterval != null && dubAt > positionMs) {
-                    dubAt - positionMs
+                    ((dubAt - positionMs) / speed).toLong()
                 } else 0L
                 if (delayMs > 0L && activeInterval != null && dubAt <= activeInterval.endMs) {
                     scheduleDub(activeInterval, delayMs)
@@ -445,8 +449,10 @@ class ProfanityMuteController(
             val pos = (player?.currentPosition ?: return@Runnable) + subtitleOffsetMs
             when {
                 pos > interval.endMs -> Unit // seeked past it; stay silent
-                pos < interval.dubAtMs - DUB_EARLY_TOLERANCE_MS ->
-                    scheduleDub(interval, interval.dubAtMs - pos) // seeked back
+                pos < interval.dubAtMs - DUB_EARLY_TOLERANCE_MS -> {
+                    val speed = player?.playbackParameters?.speed?.takeIf { it > 0f } ?: 1f
+                    scheduleDub(interval, ((interval.dubAtMs - pos) / speed).toLong()) // seeked back
+                }
                 else -> playDubNow(interval)
             }
         }
