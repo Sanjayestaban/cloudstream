@@ -67,6 +67,8 @@ class ProfanityMuteController(
     // Live cue fallback for embedded subtitle tracks (no fetchable file):
     // when a rendered cue contains profanity, mute briefly from that moment.
     @Volatile private var cueMuteUntilMs: Long = 0L
+    @Volatile private var lastCueText: String = ""
+    @Volatile private var lastCueAtMs: Long = -10_000L
     @Volatile private var cueDubForm: String = "base"
     @Volatile private var cueDubWord: String = ""
     @Volatile private var activeRegex: Regex? = null
@@ -136,6 +138,9 @@ class ProfanityMuteController(
             newPosition: Player.PositionInfo,
             reason: Int
         ) {
+            // Peer review: absolute cueMuteUntilMs would mute unrelated
+            // earlier content after a seek back / source switch.
+            cueMuteUntilMs = 0L
             evaluateNow()
         }
     }
@@ -151,6 +156,11 @@ class ProfanityMuteController(
         if (!isFilterEnabled) return
         val regex = activeRegex ?: return
         if (text.isBlank()) return
+        // onCues + customTextOutput can both fire for the same cue.
+        val cueNow = player?.currentPosition ?: return
+        if (text == lastCueText && cueNow - lastCueAtMs in 0..2000L) return
+        lastCueText = text
+        lastCueAtMs = cueNow
             val uncensored = text.replace(Regex("""\[\s*(?:_[\s_]*|expletive|profanity|censored)\s*\]|\b\w\*{2,}\w*|(?<!\w)_{3,}(?!\w)""", RegexOption.IGNORE_CASE), " fuck ")
             val clean = SubtitleProfanityParser.stripSdhDescriptions(
                 SubtitleProfanityParser.stripFormattingTags(uncensored), regex
@@ -225,6 +235,7 @@ class ProfanityMuteController(
      * and restores original volume if muted.
      */
     fun detach() {
+        cueMuteUntilMs = 0L
         stopPolling()
         subtitleLoadJob?.cancel()
         subtitleLoadJob = null
