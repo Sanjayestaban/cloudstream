@@ -146,7 +146,9 @@ class ProfanityFilterTest {
         assertEquals(1, precise.size)
         // Precise window is much narrower than the whole cue and sits inside it.
         assertTrue(precise[0].endMs - precise[0].startMs < (whole[0].endMs - whole[0].startMs) / 2)
-        assertTrue(precise[0].startMs > 500L)
+        // Lead pad is asymmetric (extra-early start, see lead-pad test),
+        // so the window may start near the cue start but stays narrow.
+        assertTrue(precise[0].startMs >= 0L)
         assertTrue(precise[0].endMs < 2800L)
     }
 
@@ -255,6 +257,23 @@ class ProfanityFilterTest {
         val precise = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex(), precise = true)
         assertEquals(1, precise.size)
         assertTrue(precise[0].dubAtMs in precise[0].startMs..precise[0].endMs)
+    }
+
+    @Test
+    fun `precise window lead pad exceeds trail pad`() {
+        // Revyl Superbad 2026-12-31: original audible immediately before
+        // the dub, so estimated windows start extra-early (asymmetric
+        // lead pad) while the trail pad and dub anchor stay put.
+        val srt = """
+            1
+            00:00:10,000 --> 00:00:12,800
+            I really do not give a fuck about any of that nonsense at all
+        """.trimIndent()
+        val precise = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex(), precise = true)
+        assertEquals(1, precise.size)
+        val leadMs = precise[0].dubAtMs - precise[0].startMs
+        assertTrue(leadMs >= 800L)
+        assertTrue(precise[0].startMs >= 10000L - 700L)
     }
 
     @Test

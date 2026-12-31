@@ -211,19 +211,23 @@ object SubtitleProfanityParser {
                     val windowStart: Long
                     val windowEnd: Long
                     if (segDurationMs > MAX_PRECISE_SEGMENT_MS) {
-                        windowStart = segStartMs - safeBuffer - uncertaintyMs
+                        windowStart = segStartMs - safeBuffer - uncertaintyMs - LEAD_PAD_EXTRA_MS
                         windowEnd = segEndMs + safeBuffer + uncertaintyMs
                     } else {
                         val padMs = maxOf(
                             safeBuffer,
                             minOf(SEGMENT_PAD_MAX_MS, (segDurationMs * SEGMENT_PAD_FRACTION).toLong())
                         )
-                        windowStart = maxOf(estStart - padMs, segStartMs - safeBuffer - uncertaintyMs)
+                        // Asymmetric lead pad: Revyl Superbad 2026-12-31 showed
+                        // original-then-dub (word onset before window start);
+                        // estimation/sync error leaks at the front, so start
+                        // earlier than the trail pad. Dub anchor unchanged.
+                        windowStart = maxOf(estStart - padMs - LEAD_PAD_EXTRA_MS, segStartMs - safeBuffer - uncertaintyMs - LEAD_PAD_EXTRA_MS)
                         windowEnd = minOf(estEnd + padMs, segEndMs + safeBuffer + uncertaintyMs)
                     }
                     rawMatches.add(
                         MuteInterval(
-                            startMs = windowStart.coerceAtLeast((cue.startMs - safeBuffer).coerceAtLeast(0L)),
+                            startMs = windowStart.coerceAtLeast((cue.startMs - safeBuffer - LEAD_PAD_EXTRA_MS).coerceAtLeast(0L)),
                             endMs = minOf(windowEnd, cue.endMs + safeBuffer),
                             dubForm = dubFormOf(match.value),
                             dubWord = match.value.lowercase(),
@@ -259,7 +263,7 @@ object SubtitleProfanityParser {
                     val estEnd = cue.startMs + (durationMs * endFraction).toLong()
                     rawMatches.add(
                         MuteInterval(
-                            startMs = (estStart - padMs).coerceAtLeast((cue.startMs - safeBuffer).coerceAtLeast(0L)),
+                            startMs = (estStart - padMs - LEAD_PAD_EXTRA_MS).coerceAtLeast((cue.startMs - safeBuffer - LEAD_PAD_EXTRA_MS).coerceAtLeast(0L)),
                             endMs = minOf(estEnd + padMs, cue.endMs + safeBuffer),
                             dubForm = dubFormOf(match.value),
                             dubWord = match.value.lowercase(),
@@ -510,6 +514,9 @@ object SubtitleProfanityParser {
     private const val MAX_PRECISE_CUE_MS = 3000L
     private const val PRECISE_PAD_FRACTION = 0.15
     private const val PRECISE_PAD_MAX_MS = 500L
+    // Extra lead (window-start) pad on estimated windows only; trail pad
+    // unchanged so following clean dialogue is not clipped more.
+    private const val LEAD_PAD_EXTRA_MS = 450L
     // Long-cue segments up to this long still get an estimated word window
     // (with a larger pad); longer run-on segments mute whole-segment.
     private const val MAX_PRECISE_SEGMENT_MS = 6000L
