@@ -178,7 +178,7 @@ object SubtitleProfanityParser {
             val matches = profanityRegex.findAll(cleanText).toList()
             if (matches.isEmpty()) continue
             val durationMs = cue.endMs - cue.startMs
-            if (!precise || durationMs < MIN_PRECISE_CUE_MS) {
+            if (!precise || durationMs < MIN_PRECISE_CUE_MS || durationMs > 3000) {
                 rawMatches.add(
                     MuteInterval(
                         startMs = (cue.startMs - safeBuffer).coerceAtLeast(0L),
