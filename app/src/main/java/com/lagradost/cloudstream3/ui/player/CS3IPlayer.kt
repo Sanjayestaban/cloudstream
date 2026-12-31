@@ -352,11 +352,13 @@ class CS3IPlayer : IPlayer {
                 url = target.getFixedUrl(),
                 headers = target.headers,
                 mimeTypeOrName = target.mimeType,
+                name = target.originalName,
                 fallbacks = ordered.drop(1).map {
                     com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityMuteController.SubtitleCandidate(
                         url = it.getFixedUrl(),
                         headers = it.headers,
-                        mimeTypeOrName = it.mimeType
+                        mimeTypeOrName = it.mimeType,
+                        name = it.originalName
                     )
                 }
             )

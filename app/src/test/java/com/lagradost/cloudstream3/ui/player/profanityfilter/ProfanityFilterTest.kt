@@ -322,4 +322,22 @@ class ProfanityFilterTest {
             assertEquals("marker $marker", 1, intervals.size)
         }
     }
+
+    @Test
+    fun `release tagged subtitle track ranks ahead of generic english`() {
+        fun candidate(name: String) =
+            ProfanityMuteController.SubtitleCandidate(url = name, name = name)
+        val ranked = ProfanityMuteController.rankSubtitleCandidates(
+            listOf(
+                candidate("English"),
+                candidate("English SDH"),
+                candidate("English BLU-RAY"),
+                candidate("English WEB-DL")
+            )
+        ).map { it.name }
+        assertEquals(
+            listOf("English BLU-RAY", "English WEB-DL", "English", "English SDH"),
+            ranked
+        )
+    }
 }

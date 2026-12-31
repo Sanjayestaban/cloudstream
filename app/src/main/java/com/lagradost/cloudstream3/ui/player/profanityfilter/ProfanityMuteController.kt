@@ -315,14 +315,16 @@ class ProfanityMuteController(
     data class SubtitleCandidate(
         val url: String,
         val headers: Map<String, String> = emptyMap(),
-        val mimeTypeOrName: String? = null
+        val mimeTypeOrName: String? = null,
+        val name: String? = null
     )
 
     fun loadSubtitleFromUrl(
         url: String,
         headers: Map<String, String> = emptyMap(),
         mimeTypeOrName: String? = null,
-        fallbacks: List<SubtitleCandidate> = emptyList()
+        fallbacks: List<SubtitleCandidate> = emptyList(),
+        name: String? = null
     ) {
         val config = refreshSettings()
         if (!config.enabled || url.isBlank()) {
@@ -340,9 +342,15 @@ class ProfanityMuteController(
         // other external English tracks. Revyl Deadpool: the plain
         // "English" track fetch-failed while "English BLU-RAY" worked, but
         // only after manual re-select. Try each until one yields cues.
-        val candidates = (listOf(SubtitleCandidate(url, headers, mimeTypeOrName)) + fallbacks)
-            .filter { it.url.isNotBlank() }
-            .distinctBy { it.url }
+        // Rank release-tagged tracks (BLU-RAY/WEB-DL/...) ahead of a generic
+        // "English" track: on c6b99008 the generic track fetched fine but
+        // its timing ran late, so the original word was audible right
+        // before each dub, while the BLU-RAY track muted cleanly.
+        val candidates = rankSubtitleCandidates(
+            (listOf(SubtitleCandidate(url, headers, mimeTypeOrName, name)) + fallbacks)
+                .filter { it.url.isNotBlank() }
+                .distinctBy { it.url }
+        )
         val key = candidates.joinToString(",") { it.url } + "|" + config.toString()
         if (key == loadingUrl || key == loadedKey) return
         loadingUrl = key
@@ -383,7 +391,7 @@ class ProfanityMuteController(
                 return@launch
             }
             val cueCount = SubtitleProfanityParser.parse(rawText, formatHint).size
-            ProfanityLog.log(context, "subtitle fetched: bytes=${rawText.length} cues=$cueCount format=$formatHint precise=${config.preciseMuting} mild=${config.muteMild} url=${chosen.url}")
+            ProfanityLog.log(context, "subtitle fetched: bytes=${rawText.length} cues=$cueCount format=$formatHint precise=${config.preciseMuting} mild=${config.muteMild} name=${chosen.name} url=${chosen.url}")
 
             val intervals = SubtitleProfanityParser.parseAndFindMuteIntervals(
                 rawContent = rawText,
@@ -700,6 +708,30 @@ class ProfanityMuteController(
     }
 
     companion object {
+        private val RELEASE_TAG = Regex(
+            """(?i)\b(blu-?ray|bdrip|brrip|web-?dl|webrip|hdrip|dvdrip|hdtv)\b""")
+        private val SDH_TAG = Regex("""(?i)\b(sdh|hi|hearing impaired|cc)\b""")
+
+        /**
+         * Stable ranking of English subtitle candidates for mute timing:
+         * release-tagged tracks first (synced to a specific release),
+         * then other named tracks, then a bare generic "English" track;
+         * SDH/HI tracks last within their tier. Original order is kept
+         * inside each tier.
+         */
+        internal fun rankSubtitleCandidates(
+            candidates: List<SubtitleCandidate>
+        ): List<SubtitleCandidate> = candidates.sortedBy { candidate ->
+            val name = candidate.name.orEmpty()
+            val tier = when {
+                RELEASE_TAG.containsMatchIn(name) -> 0
+                name.isBlank() ||
+                    name.equals("english", ignoreCase = true) -> 2
+                else -> 1
+            }
+            if (tier > 0 && SDH_TAG.containsMatchIn(name)) 3 else tier
+        }
+
         private const val TAG = "ProfanityMuteController"
         private const val DEFAULT_POLL_INTERVAL_MS = 50L
         private const val MAX_DUB_WARP_WINDOW_MS = 1500L
