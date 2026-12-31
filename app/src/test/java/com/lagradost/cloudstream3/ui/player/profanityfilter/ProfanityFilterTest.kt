@@ -189,6 +189,45 @@ class ProfanityFilterTest {
     }
 
     @Test
+    fun `long cue mutes only the segment containing the swear`() {
+        // Clean first sentence must survive; only the second segment mutes.
+        val srt = """
+            1
+            00:00:00,000 --> 00:00:08,000
+            We need to get out of here right now. I really do not give a fuck about any of that nonsense at all today
+        """.trimIndent()
+        val precise = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex(), precise = true)
+        assertEquals(1, precise.size)
+        assertTrue(precise[0].startMs > 2000L)
+        assertTrue(precise[0].endMs - precise[0].startMs < 4000L)
+        assertTrue(precise[0].dubAtMs in precise[0].startMs..precise[0].endMs)
+    }
+
+    @Test
+    fun `long cue preserves clean segment after the swear`() {
+        val srt = """
+            1
+            00:00:00,000 --> 00:00:08,000
+            I really do not give a fuck about any of that nonsense at all today. We need to get out of here right now please
+        """.trimIndent()
+        val precise = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex(), precise = true)
+        assertEquals(1, precise.size)
+        assertTrue(precise[0].endMs < 6000L)
+    }
+
+    @Test
+    fun `long cue with swears in two segments gets two windows`() {
+        val srt = """
+            1
+            00:00:00,000 --> 00:00:10,000
+            Fuck this whole stupid plan right now today. And shit, we still have to drive all the way home tonight
+        """.trimIndent()
+        val precise = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex(), precise = true)
+        assertEquals(2, precise.size)
+        assertTrue(precise[0].endMs < precise[1].startMs)
+    }
+
+    @Test
     fun `dub anchor inside precise window`() {
         val srt = """
             1

@@ -185,7 +185,53 @@ object SubtitleProfanityParser {
             val matches = profanityRegex.findAll(cleanText).toList()
             if (matches.isEmpty()) continue
             val durationMs = cue.endMs - cue.startMs
-            if (!precise || durationMs < MIN_PRECISE_CUE_MS || durationMs > MAX_PRECISE_CUE_MS) {
+            if (precise && durationMs > MAX_PRECISE_CUE_MS) {
+                // Long cue: whole-cue muting cuts clean dialogue in the
+                // other sentences of the cue. Split at sentence/clause
+                // boundaries and mute only the segment containing each
+                // flagged word, with a pad that grows with segment length
+                // because position estimates drift more over longer spans.
+                // A segment with no boundary to split at (one long run-on)
+                // still mutes whole, and the live rendered-cue fallback
+                // remains as a safety net if an estimate misses.
+                val segments = segmentRanges(cleanText)
+                val uncertaintyMs = minOf(SEGMENT_UNCERTAINTY_MAX_MS, durationMs / 10)
+                for (match in matches) {
+                    val segment = segments.firstOrNull { match.range.first in it }
+                        ?: (0 until cleanText.length)
+                    val segStartMs = cue.startMs +
+                        (durationMs * segment.first.toDouble() / cleanText.length).toLong()
+                    val segEndMs = cue.startMs +
+                        (durationMs * (segment.last + 1).toDouble() / cleanText.length).toLong()
+                    val segDurationMs = segEndMs - segStartMs
+                    val estStart = cue.startMs +
+                        (durationMs * match.range.first.toDouble() / cleanText.length).toLong()
+                    val estEnd = cue.startMs +
+                        (durationMs * (match.range.last + 1).toDouble() / cleanText.length).toLong()
+                    val windowStart: Long
+                    val windowEnd: Long
+                    if (segDurationMs > MAX_PRECISE_SEGMENT_MS) {
+                        windowStart = segStartMs - safeBuffer - uncertaintyMs
+                        windowEnd = segEndMs + safeBuffer + uncertaintyMs
+                    } else {
+                        val padMs = maxOf(
+                            safeBuffer,
+                            minOf(SEGMENT_PAD_MAX_MS, (segDurationMs * SEGMENT_PAD_FRACTION).toLong())
+                        )
+                        windowStart = maxOf(estStart - padMs, segStartMs - safeBuffer - uncertaintyMs)
+                        windowEnd = minOf(estEnd + padMs, segEndMs + safeBuffer + uncertaintyMs)
+                    }
+                    rawMatches.add(
+                        MuteInterval(
+                            startMs = windowStart.coerceAtLeast((cue.startMs - safeBuffer).coerceAtLeast(0L)),
+                            endMs = minOf(windowEnd, cue.endMs + safeBuffer),
+                            dubForm = dubFormOf(match.value),
+                            dubWord = match.value.lowercase(),
+                            dubAtMs = estStart
+                        )
+                    )
+                }
+            } else if (!precise || durationMs < MIN_PRECISE_CUE_MS) {
                 // Mute whole cue, but estimate the word position for dub
                 // placement so a long window does not dub at its start.
                 val first = matches.first()
@@ -224,6 +270,31 @@ object SubtitleProfanityParser {
             }
         }
         return mergeIntervals(rawMatches)
+    }
+
+    /**
+     * Splits cue text into sentence/clause segments at punctuation
+     * boundaries (. ! ? ; : , … —), returning character ranges that
+     * together cover the whole text. Speaker-change dashes at the start
+     * of a line do not create empty segments.
+     */
+    private fun segmentRanges(text: String): List<IntRange> {
+        val segments = ArrayList<IntRange>()
+        var start = 0
+        for (i in text.indices) {
+            val c = text[i]
+            val isBoundary = c in ".!?;:,…—" &&
+                // Decimal points and abbreviations like "Mr." still split;
+                // that only shrinks a segment, the pad covers the error.
+                (i + 1 >= text.length || text[i + 1] == ' ')
+            if (isBoundary && i + 1 > start) {
+                segments.add(start..i)
+                start = i + 1
+                while (start < text.length && text[start] == ' ') start++
+            }
+        }
+        if (start < text.length) segments.add(start until text.length)
+        return if (segments.isEmpty()) listOf(0 until text.length) else segments
     }
 
     /**
@@ -381,9 +452,18 @@ object SubtitleProfanityParser {
     // long; shorter cues are muted whole because position estimates on them
     // are too unreliable.
     private const val MIN_PRECISE_CUE_MS = 1200L
-    // Above this, character-position estimates drift too far from the spoken
-    // word and leak, so long cues mute whole instead.
+    // Above this, a cue is split into sentence/clause segments and only
+    // the segment containing the flagged word is muted (see above).
     private const val MAX_PRECISE_CUE_MS = 3000L
     private const val PRECISE_PAD_FRACTION = 0.15
     private const val PRECISE_PAD_MAX_MS = 500L
+    // Long-cue segments up to this long still get an estimated word window
+    // (with a larger pad); longer run-on segments mute whole-segment.
+    private const val MAX_PRECISE_SEGMENT_MS = 6000L
+    private const val SEGMENT_PAD_FRACTION = 0.18
+    private const val SEGMENT_PAD_MAX_MS = 900L
+    // Segment boundaries are estimated by character position too, so a
+    // window may spill this far past its segment to avoid leaking a word
+    // spoken slightly before/after the estimated boundary.
+    private const val SEGMENT_UNCERTAINTY_MAX_MS = 600L
 }
