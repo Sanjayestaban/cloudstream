@@ -68,6 +68,7 @@ class ProfanityMuteController(
     // when a rendered cue contains profanity, mute briefly from that moment.
     @Volatile private var cueMuteUntilMs: Long = 0L
     @Volatile private var cueDubForm: String = "base"
+    @Volatile private var cueDubWord: String = ""
     @Volatile private var activeRegex: Regex? = null
 
     /**
@@ -123,16 +124,30 @@ class ProfanityMuteController(
         }
 
         override fun onCues(cueGroup: CueGroup) {
-            if (!isFilterEnabled || muteIntervals.isNotEmpty()) return
+            if (!isFilterEnabled) return
             val regex = activeRegex ?: return
             val text = cueGroup.cues.joinToString(" ") { it.text?.toString() ?: "" }
             if (text.isBlank()) return
             val uncensored = text.replace(Regex("""\[\s*(?:_[\s_]*|expletive|profanity|censored)\s*\]|\b\w\*{2,}\w*|(?<!\w)_{3,}(?!\w)""", RegexOption.IGNORE_CASE), " fuck ")
             val clean = SubtitleProfanityParser.stripSdhDescriptions(
-                SubtitleProfanityParser.stripFormattingTags(uncensored)
+                SubtitleProfanityParser.stripFormattingTags(uncensored), regex
             )
             val match = regex.find(clean) ?: return
             val activePlayer = player ?: return
+            // Safety net (Revyl Deadpool ~14:43 leak): intervals loaded from
+            // the subtitle file can still miss a rendered cue (timing/text
+            // mismatch in the fetched file). If no interval covers now or
+            // starts within the cue's likely span, mute from the rendered
+            // cue itself. An upcoming precise interval within that span
+            // means the file path already covers this cue: stay out of its
+            // way so precise timing/dub placement is unchanged.
+            val nowMs = activePlayer.currentPosition + subtitleOffsetMs
+            val covered = muteIntervals.any {
+                it.endMs >= nowMs - CUE_FALLBACK_COVER_PAD_MS &&
+                    it.startMs <= nowMs + CUE_FALLBACK_COVER_WINDOW_MS
+            }
+            if (covered) return
+            cueDubWord = match.value.lowercase()
             cueDubForm = when {
                 match.value.length >= 10 && match.value.endsWith("ing", true) -> "longing"
                 match.value.length >= 10 -> "long"
@@ -142,7 +157,7 @@ class ProfanityMuteController(
                 else -> "base"
             }
             cueMuteUntilMs = activePlayer.currentPosition + 1800L
-            ProfanityLog.log(context, "cue mute at ${activePlayer.currentPosition}ms form=$cueDubForm text=${clean.take(120)}")
+            ProfanityLog.log(context, "cue fallback mute at ${activePlayer.currentPosition}ms form=$cueDubForm intervals=${muteIntervals.size} text=${clean.take(120)}")
             evaluateNow()
             scheduleNextTick()
         }
@@ -385,7 +400,7 @@ class ProfanityMuteController(
             return
         }
         val activeInterval = muteIntervals.firstOrNull { positionMs in it.startMs..it.endMs }
-        val cueMuting = muteIntervals.isEmpty() && activePlayer.currentPosition < cueMuteUntilMs
+        val cueMuting = activePlayer.currentPosition < cueMuteUntilMs
         val shouldMute = activeInterval != null || cueMuting
         if (shouldMute && !isCurrentlyMuted) {
             if (keepBackground) {
@@ -437,7 +452,7 @@ class ProfanityMuteController(
             // Warp to the word, not a whole long cue: cap the window so the
             // clip does not slow-motion across a multi-second mute.
             interval?.let { minOf(it.endMs - it.startMs, MAX_DUB_WARP_WINDOW_MS) } ?: 1200L,
-            interval?.dubWord ?: ""
+            interval?.dubWord ?: cueDubWord
         )
     }
 
@@ -569,6 +584,11 @@ class ProfanityMuteController(
         private const val DEFAULT_POLL_INTERVAL_MS = 50L
         private const val MAX_DUB_WARP_WINDOW_MS = 1500L
         private const val DUB_EARLY_TOLERANCE_MS = 300L
+        // Rendered-cue fallback coverage check: an interval ending just
+        // before now or starting within a typical cue span counts as
+        // covering the cue, so the fallback only fires on a real miss.
+        private const val CUE_FALLBACK_COVER_PAD_MS = 250L
+        private const val CUE_FALLBACK_COVER_WINDOW_MS = 3500L
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val READ_TIMEOUT_MS = 10_000
         private const val MAX_REDIRECTS = 5
