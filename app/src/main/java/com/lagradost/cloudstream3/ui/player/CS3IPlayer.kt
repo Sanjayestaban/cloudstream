@@ -329,21 +329,36 @@ class CS3IPlayer : IPlayer {
         // Fall back to the first external English track whenever the selected
         // subtitle is missing or embedded (e.g. YouTube captions not selected),
         // so filtering works even when no captions are shown.
-        val target = subtitle?.takeIf { it.origin != SubtitleOrigin.EMBEDDED_IN_VIDEO }
-            ?: if (config.enabled) {
-                (profanityAvailableSubtitles + subtitleHelper.getAllSubtitles())
-                    .firstOrNull {
-                        it.origin != SubtitleOrigin.EMBEDDED_IN_VIDEO &&
-                            it.isEnglishForProfanityFilter()
-                    }
-            } else {
-                null
-            }
+        // Ordered candidates: selected external track first, then every
+        // other external English track, so a fetch-failing first track
+        // (Revyl Deadpool plain "English") falls through to a working
+        // one ("English BLU-RAY") without manual re-select.
+        val englishExternal = if (config.enabled) {
+            (profanityAvailableSubtitles + subtitleHelper.getAllSubtitles())
+                .filter {
+                    it.origin != SubtitleOrigin.EMBEDDED_IN_VIDEO &&
+                        it.isEnglishForProfanityFilter()
+                }
+                .distinctBy { it.getFixedUrl() }
+        } else {
+            emptyList()
+        }
+        val selected = subtitle?.takeIf { it.origin != SubtitleOrigin.EMBEDDED_IN_VIDEO }
+        val ordered = (listOfNotNull(selected) + englishExternal)
+            .distinctBy { it.getFixedUrl() }
+        val target = ordered.firstOrNull()
         if (target != null) {
             controller.loadSubtitleFromUrl(
                 url = target.getFixedUrl(),
                 headers = target.headers,
-                mimeTypeOrName = target.mimeType
+                mimeTypeOrName = target.mimeType,
+                fallbacks = ordered.drop(1).map {
+                    com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityMuteController.SubtitleCandidate(
+                        url = it.getFixedUrl(),
+                        headers = it.headers,
+                        mimeTypeOrName = it.mimeType
+                    )
+                }
             )
         } else {
             controller.clearIntervals()

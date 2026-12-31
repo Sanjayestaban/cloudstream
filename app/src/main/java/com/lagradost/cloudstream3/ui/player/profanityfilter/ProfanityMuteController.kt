@@ -299,6 +299,10 @@ class ProfanityMuteController(
         // Do not cancel in-flight subtitle load: player reloads call this repeatedly
         // and were killing applyIntervals before mutes ever loaded (Revyl Deadpool).
         loadedUrl = null
+        // Intervals are gone, so the same URL must be loadable again;
+        // otherwise a reload clears mutes and dedupe blocks re-fetch
+        // until the user manually re-selects a different track.
+        loadedKey = null
         muteIntervals = emptyList()
         stopPolling()
         restoreVolumeIfMuted()
@@ -308,10 +312,17 @@ class ProfanityMuteController(
      * Loads and parses a subtitle file in the background from an `http(s)://` or `file://` URL.
      * Safe to call even when ExoPlayer's visual subtitle rendering is disabled.
      */
+    data class SubtitleCandidate(
+        val url: String,
+        val headers: Map<String, String> = emptyMap(),
+        val mimeTypeOrName: String? = null
+    )
+
     fun loadSubtitleFromUrl(
         url: String,
         headers: Map<String, String> = emptyMap(),
-        mimeTypeOrName: String? = null
+        mimeTypeOrName: String? = null,
+        fallbacks: List<SubtitleCandidate> = emptyList()
     ) {
         val config = refreshSettings()
         if (!config.enabled || url.isBlank()) {
@@ -325,35 +336,54 @@ class ProfanityMuteController(
             return
         }
 
-        val key = url + "|" + config.toString()
+        // Ordered candidates: selected/first English track first, then the
+        // other external English tracks. Revyl Deadpool: the plain
+        // "English" track fetch-failed while "English BLU-RAY" worked, but
+        // only after manual re-select. Try each until one yields cues.
+        val candidates = (listOf(SubtitleCandidate(url, headers, mimeTypeOrName)) + fallbacks)
+            .filter { it.url.isNotBlank() }
+            .distinctBy { it.url }
+        val key = candidates.joinToString(",") { it.url } + "|" + config.toString()
         if (key == loadingUrl || key == loadedKey) return
         loadingUrl = key
         val gen = ++loadGeneration
-        val formatHint = SubtitleProfanityParser.formatFromHint(mimeTypeOrName ?: url)
         subtitleLoadJob?.cancel()
         subtitleLoadJob = scope.launch {
-            val rawText = runCatching { fetchSubtitleText(url, headers) }
-                .onFailure {
-                    if (it is kotlinx.coroutines.CancellationException) throw it
-                    Log.w(TAG, "Failed to load subtitle for profanity filter: $url", it)
-                    ProfanityLog.log(context, "subtitle fetch failed: $url (${it.message})")
-                    androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).edit()
-                        .putBoolean("profanity_filter_last_subtitle_ok", false).apply()
-                    mainHandler.post {
-                        Toast.makeText(
-                            context,
-                            "Profanity filter: subtitle fetch failed",
-                            Toast.LENGTH_SHORT
-                        ).show()
+            var chosen: SubtitleCandidate? = null
+            var rawText: String? = null
+            var formatHint = SubtitleProfanityParser.SubtitleFormat.AUTO
+            for ((index, candidate) in candidates.withIndex()) {
+                val hint = SubtitleProfanityParser.formatFromHint(candidate.mimeTypeOrName ?: candidate.url)
+                val text = runCatching { fetchSubtitleText(candidate.url, candidate.headers) }
+                    .onFailure {
+                        if (it is kotlinx.coroutines.CancellationException) throw it
+                        Log.w(TAG, "Failed to load subtitle for profanity filter: ${candidate.url}", it)
+                        ProfanityLog.log(context, "subtitle fetch failed: ${candidate.url} (${it.message})")
                     }
+                    .getOrNull()
+                val cues = text?.let { SubtitleProfanityParser.parse(it, hint).size } ?: 0
+                if (text != null && cues > 0) {
+                    chosen = candidate; rawText = text; formatHint = hint
+                    if (index > 0) ProfanityLog.log(context, "subtitle fallback candidate ${index + 1}/${candidates.size} worked: ${candidate.url}")
+                    break
                 }
-                .getOrNull()
-                ?: run {
-                    withContext(Dispatchers.Main.immediate) { if (gen == loadGeneration) { loadingUrl = null; clearIntervals() } }
-                    return@launch
+                ProfanityLog.log(context, "subtitle candidate ${index + 1}/${candidates.size} unusable (cues=$cues): ${candidate.url}")
+            }
+            if (chosen == null || rawText == null) {
+                androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).edit()
+                    .putBoolean("profanity_filter_last_subtitle_ok", false).apply()
+                mainHandler.post {
+                    Toast.makeText(
+                        context,
+                        "Profanity filter: subtitle fetch failed",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
+                withContext(Dispatchers.Main.immediate) { if (gen == loadGeneration) { loadingUrl = null; clearIntervals() } }
+                return@launch
+            }
             val cueCount = SubtitleProfanityParser.parse(rawText, formatHint).size
-            ProfanityLog.log(context, "subtitle fetched: bytes=${rawText.length} cues=$cueCount format=$formatHint precise=${config.preciseMuting} mild=${config.muteMild} url=$url")
+            ProfanityLog.log(context, "subtitle fetched: bytes=${rawText.length} cues=$cueCount format=$formatHint precise=${config.preciseMuting} mild=${config.muteMild} url=${chosen.url}")
 
             val intervals = SubtitleProfanityParser.parseAndFindMuteIntervals(
                 rawContent = rawText,
@@ -364,7 +394,7 @@ class ProfanityMuteController(
             )
             withContext(Dispatchers.Main.immediate) {
                 if (gen != loadGeneration) return@withContext
-                loadedUrl = url
+                loadedUrl = chosen.url
                 loadedKey = key
                 loadingUrl = null
                 applyIntervals(intervals)
