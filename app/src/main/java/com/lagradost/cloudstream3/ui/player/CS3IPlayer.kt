@@ -1390,6 +1390,12 @@ class CS3IPlayer : IPlayer {
                     val style = CustomDecoder.style
                     // Custom TextOutput to apply cue styling and rules to all subtitles
                     val customTextOutput = TextOutput { cue ->
+                        // Profanity filter safety net: this custom output
+                        // replaces ExoPlayer's, so Player.Listener.onCues
+                        // may never fire; feed rendered cues directly.
+                        profanityMuteController?.onRenderedCueText(
+                            cue.cues.joinToString(" ") { it.text?.toString() ?: "" }
+                        )
                         // Do not remove filterNotNull as Java typesystem is fucked
                         val (bitmapCues, textCues) = cue.cues.toList()
                             .partition { it.bitmap != null }

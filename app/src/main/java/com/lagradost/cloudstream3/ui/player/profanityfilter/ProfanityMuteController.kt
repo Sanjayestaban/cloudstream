@@ -128,10 +128,29 @@ class ProfanityMuteController(
         }
 
         override fun onCues(cueGroup: CueGroup) {
-            if (!isFilterEnabled) return
-            val regex = activeRegex ?: return
-            val text = cueGroup.cues.joinToString(" ") { it.text?.toString() ?: "" }
-            if (text.isBlank()) return
+            onRenderedCueText(cueGroup.cues.joinToString(" ") { it.text?.toString() ?: "" })
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int
+        ) {
+            evaluateNow()
+        }
+    }
+
+    /**
+     * Rendered-cue safety net. CloudStream replaces ExoPlayer's text
+     * output with a custom TextOutput, so Player.Listener.onCues may
+     * never fire in real playback (Revyl Deadpool 2026-12-31: English
+     * subtitles visible, subtitle fetch failed, profanity audible).
+     * CS3IPlayer's customTextOutput calls this with every rendered cue.
+     */
+    fun onRenderedCueText(text: String) {
+        if (!isFilterEnabled) return
+        val regex = activeRegex ?: return
+        if (text.isBlank()) return
             val uncensored = text.replace(Regex("""\[\s*(?:_[\s_]*|expletive|profanity|censored)\s*\]|\b\w\*{2,}\w*|(?<!\w)_{3,}(?!\w)""", RegexOption.IGNORE_CASE), " fuck ")
             val clean = SubtitleProfanityParser.stripSdhDescriptions(
                 SubtitleProfanityParser.stripFormattingTags(uncensored), regex
@@ -164,15 +183,6 @@ class ProfanityMuteController(
             ProfanityLog.log(context, "cue fallback mute at ${activePlayer.currentPosition}ms form=$cueDubForm intervals=${muteIntervals.size} text=${clean.take(120)}")
             evaluateNow()
             scheduleNextTick()
-        }
-
-        override fun onPositionDiscontinuity(
-            oldPosition: Player.PositionInfo,
-            newPosition: Player.PositionInfo,
-            reason: Int
-        ) {
-            evaluateNow()
-        }
     }
 
     private val pollRunnable = object : Runnable {
