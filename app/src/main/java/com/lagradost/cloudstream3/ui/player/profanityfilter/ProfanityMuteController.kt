@@ -62,6 +62,7 @@ class ProfanityMuteController(
     private var keepBackground: Boolean = true
     private var dubReplacements: Boolean = false
     private var dubPlayer: DubPlayer? = null
+    private var pendingDub: Runnable? = null
     private var mutedViaVolume: Boolean = false
     // Live cue fallback for embedded subtitle tracks (no fetchable file):
     // when a rendered cue contains profanity, mute briefly from that moment.
@@ -402,14 +403,20 @@ class ProfanityMuteController(
             }
             isCurrentlyMuted = true
             if (dubReplacements) {
-                val player = dubPlayer ?: DubPlayer(context).also { dubPlayer = it; Thread { it.prepare() }.start() }
-                player.playRandom(
-                    activeInterval?.dubForm ?: cueDubForm,
-                    activeInterval?.let { it.endMs - it.startMs } ?: 1200L,
-                    activeInterval?.dubWord ?: ""
-                )
+                // Mute may cover the whole cue, but the dub lands at the
+                // estimated word position inside it, not the window start.
+                val dubAt = activeInterval?.dubAtMs ?: -1L
+                val delayMs = if (activeInterval != null && dubAt > positionMs) {
+                    dubAt - positionMs
+                } else 0L
+                if (delayMs > 0L && activeInterval != null && dubAt <= activeInterval.endMs) {
+                    scheduleDub(activeInterval, delayMs)
+                } else {
+                    playDubNow(activeInterval)
+                }
             }
         } else if (!shouldMute && isCurrentlyMuted) {
+            cancelPendingDub()
             DialogueSuppressor.active = false
             if (mutedViaVolume) {
                 activePlayer.volume = savedVolume
@@ -419,7 +426,41 @@ class ProfanityMuteController(
         }
     }
 
+    private fun playDubNow(interval: SubtitleProfanityParser.MuteInterval?) {
+        val player = dubPlayer ?: DubPlayer(context).also { dubPlayer = it; Thread { it.prepare() }.start() }
+        player.playRandom(
+            interval?.dubForm ?: cueDubForm,
+            // Warp to the word, not a whole long cue: cap the window so the
+            // clip does not slow-motion across a multi-second mute.
+            interval?.let { minOf(it.endMs - it.startMs, MAX_DUB_WARP_WINDOW_MS) } ?: 1200L,
+            interval?.dubWord ?: ""
+        )
+    }
+
+    private fun scheduleDub(interval: SubtitleProfanityParser.MuteInterval, delayMs: Long) {
+        cancelPendingDub()
+        val runnable = Runnable {
+            pendingDub = null
+            if (!isCurrentlyMuted || !dubReplacements) return@Runnable
+            val pos = (player?.currentPosition ?: return@Runnable) + subtitleOffsetMs
+            when {
+                pos > interval.endMs -> Unit // seeked past it; stay silent
+                pos < interval.dubAtMs - DUB_EARLY_TOLERANCE_MS ->
+                    scheduleDub(interval, interval.dubAtMs - pos) // seeked back
+                else -> playDubNow(interval)
+            }
+        }
+        pendingDub = runnable
+        mainHandler.postDelayed(runnable, delayMs)
+    }
+
+    private fun cancelPendingDub() {
+        pendingDub?.let { mainHandler.removeCallbacks(it) }
+        pendingDub = null
+    }
+
     private fun restoreVolumeIfMuted() {
+        cancelPendingDub()
         DialogueSuppressor.active = false
         val activePlayer = player
         if (isCurrentlyMuted) {
@@ -520,6 +561,8 @@ class ProfanityMuteController(
     companion object {
         private const val TAG = "ProfanityMuteController"
         private const val DEFAULT_POLL_INTERVAL_MS = 50L
+        private const val MAX_DUB_WARP_WINDOW_MS = 1500L
+        private const val DUB_EARLY_TOLERANCE_MS = 300L
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val READ_TIMEOUT_MS = 10_000
         private const val MAX_REDIRECTS = 5

@@ -26,7 +26,14 @@ object SubtitleProfanityParser {
         /** Grammatical form of the flagged word: base, ing, ed, or er. */
         val dubForm: String = "base",
         /** Original flagged word, for deterministic dub selection. */
-        val dubWord: String = ""
+        val dubWord: String = "",
+        /**
+         * Estimated start of the flagged word itself. The mute window may be
+         * the whole cue (long cues mute whole so estimates cannot leak), but
+         * the dub should still land where the word was spoken, not at the
+         * window start/center. -1 = unknown, fall back to window start.
+         */
+        val dubAtMs: Long = -1L
     )
 
     private fun dubFormOf(matchedText: String): String {
@@ -179,12 +186,18 @@ object SubtitleProfanityParser {
             if (matches.isEmpty()) continue
             val durationMs = cue.endMs - cue.startMs
             if (!precise || durationMs < MIN_PRECISE_CUE_MS || durationMs > MAX_PRECISE_CUE_MS) {
+                // Mute whole cue, but estimate the word position for dub
+                // placement so a long window does not dub at its start.
+                val first = matches.first()
+                val estDubAt = cue.startMs +
+                    (durationMs * first.range.first.toDouble() / cleanText.length).toLong()
                 rawMatches.add(
                     MuteInterval(
                         startMs = (cue.startMs - safeBuffer).coerceAtLeast(0L),
                         endMs = cue.endMs + safeBuffer,
-                        dubForm = dubFormOf(matches.first().value),
-                        dubWord = matches.first().value.lowercase()
+                        dubForm = dubFormOf(first.value),
+                        dubWord = first.value.lowercase(),
+                        dubAtMs = estDubAt
                     )
                 )
             } else {
@@ -203,7 +216,8 @@ object SubtitleProfanityParser {
                             startMs = (estStart - padMs).coerceAtLeast((cue.startMs - safeBuffer).coerceAtLeast(0L)),
                             endMs = minOf(estEnd + padMs, cue.endMs + safeBuffer),
                             dubForm = dubFormOf(match.value),
-                            dubWord = match.value.lowercase()
+                            dubWord = match.value.lowercase(),
+                            dubAtMs = estStart
                         )
                     )
                 }
@@ -242,7 +256,8 @@ object SubtitleProfanityParser {
                     startMs = current.startMs,
                     endMs = maxOf(current.endMs, next.endMs),
                     dubForm = current.dubForm,
-                    dubWord = current.dubWord
+                    dubWord = current.dubWord,
+                    dubAtMs = current.dubAtMs
                 )
             } else {
                 merged.add(current)

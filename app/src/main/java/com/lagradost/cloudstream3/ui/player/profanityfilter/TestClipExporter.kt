@@ -95,8 +95,17 @@ object TestClipExporter {
             val dubFrames = dubPcm.size / dubChannels
             val windowFrames = ((interval.endMs - interval.startMs) * sampleRate / 1000).toInt()
             val dubOutFrames = dubFrames * sampleRate / dubRate
-            val startFrame = (interval.startMs * sampleRate / 1000).toInt() +
-                maxOf(0, (windowFrames - dubOutFrames) / 2)
+            // Center the dub on the estimated word position when known;
+            // a whole-cue window would otherwise dub seconds late.
+            val anchorMs = if (interval.dubAtMs in interval.startMs..interval.endMs) {
+                interval.dubAtMs
+            } else {
+                (interval.startMs + interval.endMs) / 2
+            }
+            val startFrame = maxOf(
+                (interval.startMs * sampleRate / 1000).toInt(),
+                (anchorMs * sampleRate / 1000).toInt() - dubOutFrames / 2
+            )
             // Normalize dub loudness toward dialogue level, fade edges.
             var sumSq = 0.0
             for (v in dubPcm) sumSq += v.toDouble() * v

@@ -162,6 +162,22 @@ class ProfanityFilterTest {
         val whole = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex())
         val precise = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex(), precise = true)
         assertEquals(whole, precise)
+        // Mute is whole-cue, but the dub anchor sits at the estimated word
+        // position (~1/3 in), not at the window start.
+        assertEquals(1, precise.size)
+        assertTrue(precise[0].dubAtMs in 2500L..4500L)
+    }
+
+    @Test
+    fun `dub anchor inside precise window`() {
+        val srt = """
+            1
+            00:00:00,000 --> 00:00:02,800
+            I really do not give a fuck about any of that nonsense at all
+        """.trimIndent()
+        val precise = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex(), precise = true)
+        assertEquals(1, precise.size)
+        assertTrue(precise[0].dubAtMs in precise[0].startMs..precise[0].endMs)
     }
 
     @Test

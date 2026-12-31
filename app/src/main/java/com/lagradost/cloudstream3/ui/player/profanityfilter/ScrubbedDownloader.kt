@@ -45,7 +45,7 @@ object ScrubbedDownloader {
             val arr = JSONArray()
             for (i in intervals) arr.put(
                 JSONObject().put("s", i.startMs).put("e", i.endMs)
-                    .put("w", i.dubWord).put("f", i.dubForm)
+                    .put("w", i.dubWord).put("f", i.dubForm).put("d", i.dubAtMs)
             )
             json.put("intervals", arr)
             recordFile(context).writeText(json.toString())
@@ -80,7 +80,7 @@ object ScrubbedDownloader {
             val o = arr.getJSONObject(i)
             intervals.add(
                 SubtitleProfanityParser.MuteInterval(
-                    o.optLong("s"), o.optLong("e"), o.optString("f", "base"), o.optString("w")
+                    o.optLong("s"), o.optLong("e"), o.optString("f", "base"), o.optString("w"), o.optLong("d", -1L)
                 )
             )
         }
@@ -115,7 +115,7 @@ object ScrubbedDownloader {
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             intervals.add(SubtitleProfanityParser.MuteInterval(
-                o.optLong("s"), o.optLong("e"), o.optString("f", "base"), o.optString("w")))
+                o.optLong("s"), o.optLong("e"), o.optString("f", "base"), o.optString("w"), o.optLong("d", -1L)))
         }
         if (intervals.isEmpty()) return Result.Failed("No mute windows recorded - play it once with subtitles first")
         return try {
@@ -324,11 +324,15 @@ object ScrubbedDownloader {
             val from = maxOf(0L, interval.startMs * sampleRate / 1000 - startFrame).toInt()
             val to = minOf(frames.toLong(), interval.endMs * sampleRate / 1000 - startFrame).toInt()
             for (f in from until to) for (ch in 0 until channels) pcm[f * channels + ch] = 0
-            // Mix dub clip aligned to interval start.
+            // Mix dub clip at the estimated word position when known,
+            // else aligned to interval start.
             val dub = dubCache.getOrPut(interval.dubWord) { loadDub(context, interval) } ?: continue
             val (dubPcm, dubRate, dubChannels) = dub
             val dubFrames = dubPcm.size / dubChannels
-            val intervalStartFrame = interval.startMs * sampleRate / 1000
+            val dubAnchorMs = if (interval.dubAtMs in interval.startMs..interval.endMs) {
+                interval.dubAtMs
+            } else interval.startMs
+            val intervalStartFrame = dubAnchorMs * sampleRate / 1000
             for (f in from until to) {
                 val posInInterval = (startFrame + f - intervalStartFrame).toInt()
                 val srcFrame = posInInterval * dubRate / sampleRate
