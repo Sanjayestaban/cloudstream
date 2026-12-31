@@ -137,7 +137,7 @@ class ProfanityFilterTest {
     fun `precise muting narrows to estimated word position`() {
         val srt = """
             1
-            00:00:00,000 --> 00:00:10,000
+            00:00:00,000 --> 00:00:02,800
             I really do not give a fuck about any of that nonsense at all
         """.trimIndent()
         val whole = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex())
@@ -146,8 +146,22 @@ class ProfanityFilterTest {
         assertEquals(1, precise.size)
         // Precise window is much narrower than the whole cue and sits inside it.
         assertTrue(precise[0].endMs - precise[0].startMs < (whole[0].endMs - whole[0].startMs) / 2)
-        assertTrue(precise[0].startMs > 1000L)
-        assertTrue(precise[0].endMs < 9000L)
+        assertTrue(precise[0].startMs > 500L)
+        assertTrue(precise[0].endMs < 2800L)
+    }
+
+    @Test
+    fun `precise muting falls back to whole cue on long cues`() {
+        // Character-position estimates leak on long cues, so cues over 3s
+        // mute whole even in precise mode.
+        val srt = """
+            1
+            00:00:00,000 --> 00:00:10,000
+            I really do not give a fuck about any of that nonsense at all
+        """.trimIndent()
+        val whole = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex())
+        val precise = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex(), precise = true)
+        assertEquals(whole, precise)
     }
 
     @Test

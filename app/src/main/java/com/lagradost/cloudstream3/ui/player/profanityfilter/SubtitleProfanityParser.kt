@@ -178,7 +178,7 @@ object SubtitleProfanityParser {
             val matches = profanityRegex.findAll(cleanText).toList()
             if (matches.isEmpty()) continue
             val durationMs = cue.endMs - cue.startMs
-            if (!precise || durationMs < MIN_PRECISE_CUE_MS || durationMs > 3000) {
+            if (!precise || durationMs < MIN_PRECISE_CUE_MS || durationMs > MAX_PRECISE_CUE_MS) {
                 rawMatches.add(
                     MuteInterval(
                         startMs = (cue.startMs - safeBuffer).coerceAtLeast(0L),
@@ -366,6 +366,9 @@ object SubtitleProfanityParser {
     // long; shorter cues are muted whole because position estimates on them
     // are too unreliable.
     private const val MIN_PRECISE_CUE_MS = 1200L
+    // Above this, character-position estimates drift too far from the spoken
+    // word and leak, so long cues mute whole instead.
+    private const val MAX_PRECISE_CUE_MS = 3000L
     private const val PRECISE_PAD_FRACTION = 0.15
     private const val PRECISE_PAD_MAX_MS = 500L
 }
