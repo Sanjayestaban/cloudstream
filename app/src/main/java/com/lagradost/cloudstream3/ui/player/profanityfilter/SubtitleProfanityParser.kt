@@ -294,7 +294,21 @@ object SubtitleProfanityParser {
             }
         }
         if (start < text.length) segments.add(start until text.length)
-        return if (segments.isEmpty()) listOf(0 until text.length) else segments
+        if (segments.isEmpty()) return listOf(0 until text.length)
+        // Merge tiny fragments ("Well,", "fuck,") into a neighbor: a
+        // segment that small fragments the mute and crowds the dub.
+        val merged = ArrayList<IntRange>()
+        for (segment in segments) {
+            val prev = merged.lastOrNull()
+            if (prev != null && (segment.last - segment.first + 1) < MIN_SEGMENT_CHARS) {
+                merged[merged.lastIndex] = prev.first..segment.last
+            } else if (prev != null && (prev.last - prev.first + 1) < MIN_SEGMENT_CHARS) {
+                merged[merged.lastIndex] = prev.first..segment.last
+            } else {
+                merged.add(segment)
+            }
+        }
+        return merged
     }
 
     /**
@@ -466,4 +480,5 @@ object SubtitleProfanityParser {
     // window may spill this far past its segment to avoid leaking a word
     // spoken slightly before/after the estimated boundary.
     private const val SEGMENT_UNCERTAINTY_MAX_MS = 600L
+    private const val MIN_SEGMENT_CHARS = 8
 }

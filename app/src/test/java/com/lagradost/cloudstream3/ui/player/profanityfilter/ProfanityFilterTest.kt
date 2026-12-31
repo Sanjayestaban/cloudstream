@@ -233,6 +233,19 @@ class ProfanityFilterTest {
     }
 
     @Test
+    fun `tiny comma segments merge instead of fragmenting`() {
+        val srt = """
+            1
+            00:00:00,000 --> 00:00:06,000
+            Well, fuck, really now we have to go home tonight
+        """.trimIndent()
+        val precise = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex(), precise = true)
+        assertEquals(1, precise.size)
+        assertTrue(precise[0].dubAtMs in precise[0].startMs..precise[0].endMs)
+        assertTrue(precise[0].endMs < 6000L)
+    }
+
+    @Test
     fun `dub anchor inside precise window`() {
         val srt = """
             1

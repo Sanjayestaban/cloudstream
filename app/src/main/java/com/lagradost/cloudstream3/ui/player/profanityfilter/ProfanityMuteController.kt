@@ -70,6 +70,10 @@ class ProfanityMuteController(
     @Volatile private var cueDubForm: String = "base"
     @Volatile private var cueDubWord: String = ""
     @Volatile private var activeRegex: Regex? = null
+    // Last fallback dub (media position + word), to suppress a second
+    // dub when a misplaced interval for the same word arrives late.
+    @Volatile private var lastFallbackDubAtMs: Long = -1L
+    @Volatile private var lastFallbackDubWord: String = ""
 
     /**
      * CloudStream's subtitle offset: cues are displayed at (cueTime - offset), so a
@@ -417,7 +421,12 @@ class ProfanityMuteController(
                 mutedViaVolume = true
             }
             isCurrentlyMuted = true
-            if (dubReplacements) {
+            val duplicateFallbackDub = activeInterval != null &&
+                activeInterval.dubWord.isNotEmpty() &&
+                activeInterval.dubWord == lastFallbackDubWord &&
+                lastFallbackDubAtMs >= 0L &&
+                positionMs - lastFallbackDubAtMs in 0..FALLBACK_DUB_SUPPRESS_MS
+            if (dubReplacements && !duplicateFallbackDub) {
                 // Mute may cover the whole cue, but the dub lands at the
                 // estimated word position inside it, not the window start.
                 val dubAt = activeInterval?.dubAtMs ?: -1L
@@ -446,6 +455,10 @@ class ProfanityMuteController(
     }
 
     private fun playDubNow(interval: SubtitleProfanityParser.MuteInterval?) {
+        if (interval == null) {
+            lastFallbackDubAtMs = (player?.currentPosition ?: 0L) + subtitleOffsetMs
+            lastFallbackDubWord = cueDubWord
+        }
         val player = dubPlayer ?: DubPlayer(context).also { dubPlayer = it; Thread { it.prepare() }.start() }
         player.playRandom(
             interval?.dubForm ?: cueDubForm,
@@ -468,6 +481,10 @@ class ProfanityMuteController(
                     val speed = player?.playbackParameters?.speed?.takeIf { it > 0f } ?: 1f
                     scheduleDub(interval, ((interval.dubAtMs - pos) / speed).toLong()) // seeked back
                 }
+                interval.dubWord.isNotEmpty() &&
+                    interval.dubWord == lastFallbackDubWord &&
+                    lastFallbackDubAtMs >= 0L &&
+                    pos - lastFallbackDubAtMs in 0..FALLBACK_DUB_SUPPRESS_MS -> Unit
                 else -> playDubNow(interval)
             }
         }
@@ -584,11 +601,16 @@ class ProfanityMuteController(
         private const val DEFAULT_POLL_INTERVAL_MS = 50L
         private const val MAX_DUB_WARP_WINDOW_MS = 1500L
         private const val DUB_EARLY_TOLERANCE_MS = 300L
-        // Rendered-cue fallback coverage check: an interval ending just
-        // before now or starting within a typical cue span counts as
-        // covering the cue, so the fallback only fires on a real miss.
+        // Rendered-cue fallback coverage check: only an interval that
+        // overlaps now or starts very soon counts as covering the cue.
+        // A longer window let a misplaced segment window starting ~3s
+        // late suppress the fallback while the actual word leaked
+        // (peer review of segment splitting).
         private const val CUE_FALLBACK_COVER_PAD_MS = 250L
-        private const val CUE_FALLBACK_COVER_WINDOW_MS = 3500L
+        private const val CUE_FALLBACK_COVER_WINDOW_MS = 1200L
+        // After a fallback dub, suppress a second dub for the same word
+        // from a late-arriving interval within this span.
+        private const val FALLBACK_DUB_SUPPRESS_MS = 4000L
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val READ_TIMEOUT_MS = 10_000
         private const val MAX_REDIRECTS = 5
