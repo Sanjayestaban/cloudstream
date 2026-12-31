@@ -169,7 +169,7 @@ class ProfanityFilterTest {
     }
 
     @Test
-    fun `precise threshold edge 3000ms precise 3001ms whole cue`() {
+    fun `precise threshold edge 3000ms precise 3001ms segment precise`() {
         fun srt(end: String) = """
             1
             00:00:00,000 --> $end
@@ -184,8 +184,13 @@ class ProfanityFilterTest {
         assertEquals(1, at3000.size)
         // 3000ms is still precise: window narrower than the cue.
         assertTrue(at3000[0].endMs - at3000[0].startMs < 3000L)
-        // 3001ms falls back to whole-cue mute.
-        assertEquals(whole3001, at3001)
+        // 3001ms uses long-cue segment logic: this cue is a single
+        // segment, so the window is estimated with a larger pad but
+        // still narrower than muting the whole cue.
+        assertEquals(1, at3001.size)
+        assertTrue(at3001[0].endMs - at3001[0].startMs <
+            whole3001[0].endMs - whole3001[0].startMs)
+        assertTrue(at3001[0].dubAtMs in at3001[0].startMs..at3001[0].endMs)
     }
 
     @Test
