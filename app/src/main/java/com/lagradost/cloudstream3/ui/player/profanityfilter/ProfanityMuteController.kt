@@ -63,6 +63,7 @@ class ProfanityMuteController(
     private var dubReplacements: Boolean = false
     private var dubPlayer: DubPlayer? = null
     private var pendingDub: Runnable? = null
+    private val pendingCueDubs = mutableListOf<Runnable>()
     private var mutedViaVolume: Boolean = false
     // Live cue fallback for embedded subtitle tracks (no fetchable file):
     // when a rendered cue contains profanity, mute briefly from that moment.
@@ -141,6 +142,7 @@ class ProfanityMuteController(
             // Peer review: absolute cueMuteUntilMs would mute unrelated
             // earlier content after a seek back / source switch.
             cueMuteUntilMs = 0L
+            cancelPendingCueDubs()
             evaluateNow()
         }
     }
@@ -165,7 +167,8 @@ class ProfanityMuteController(
             val clean = SubtitleProfanityParser.stripSdhDescriptions(
                 SubtitleProfanityParser.stripFormattingTags(uncensored), regex
             )
-            val match = regex.find(clean) ?: return
+            val matches = regex.findAll(clean).toList()
+            val match = matches.firstOrNull() ?: return
             val activePlayer = player ?: return
             // Safety net (Revyl Deadpool ~14:43 leak): intervals loaded from
             // the subtitle file can still miss a rendered cue (timing/text
@@ -189,10 +192,19 @@ class ProfanityMuteController(
                 match.value.endsWith("er", true) -> "er"
                 else -> "base"
             }
-            cueMuteUntilMs = activePlayer.currentPosition + 1800L
-            ProfanityLog.log(context, "cue fallback mute at ${activePlayer.currentPosition}ms form=$cueDubForm intervals=${muteIntervals.size} text=${clean.take(120)}")
+            // Fixed 1.8s from render leaked late-cue swears (dub early,
+            // swear audible after expiry). Estimate word positions from
+            // cue length: mute until the last match's estimated end, dub
+            // at the first match's estimated position.
+            val window = SubtitleProfanityParser.cueFallbackWindow(
+                clean, matches.map { it.range }
+            )
+            val cueStartMs = activePlayer.currentPosition
+            cueMuteUntilMs = maxOf(cueMuteUntilMs, cueStartMs + window.muteForMs)
+            ProfanityLog.log(context, "cue fallback mute at ${cueStartMs}ms for ${window.muteForMs}ms dubDelay=${window.dubDelayMs}ms matches=${matches.size} form=$cueDubForm intervals=${muteIntervals.size} text=${clean.take(120)}")
             evaluateNow()
             scheduleNextTick()
+            scheduleCueFallbackDub(cueStartMs + window.dubDelayMs, window.dubDelayMs)
     }
 
     private val pollRunnable = object : Runnable {
@@ -236,6 +248,7 @@ class ProfanityMuteController(
      */
     fun detach() {
         cueMuteUntilMs = 0L
+        cancelPendingCueDubs()
         stopPolling()
         subtitleLoadJob?.cancel()
         subtitleLoadJob = null
@@ -447,7 +460,10 @@ class ProfanityMuteController(
                 activeInterval.dubWord == lastFallbackDubWord &&
                 lastFallbackDubAtMs >= 0L &&
                 positionMs - lastFallbackDubAtMs in 0..FALLBACK_DUB_SUPPRESS_MS
-            if (dubReplacements && !duplicateFallbackDub) {
+            // Cue-fallback mutes (no interval) dub via scheduleCueFallbackDub
+            // at the estimated word position; dubbing here too would fire
+            // at cue start over clean dialogue and double the replacement.
+            if (dubReplacements && !duplicateFallbackDub && activeInterval != null) {
                 // Mute may cover the whole cue, but the dub lands at the
                 // estimated word position inside it, not the window start.
                 val dubAt = activeInterval?.dubAtMs ?: -1L
@@ -518,8 +534,44 @@ class ProfanityMuteController(
         pendingDub = null
     }
 
+    /**
+     * Dub for a rendered-cue fallback mute, delayed to the flagged word's
+     * estimated position in the cue. Independent of the mute transition so
+     * a cue arriving while already muted still gets its replacement, and
+     * several close cues each keep theirs. Seek guard: if playback is no
+     * longer near the target position when it fires, stay silent.
+     */
+    private fun scheduleCueFallbackDub(targetPositionMs: Long, delayMs: Long) {
+        if (!dubReplacements) return
+        val word = cueDubWord
+        val form = cueDubForm
+        lateinit var runnable: Runnable
+        runnable = Runnable {
+            pendingCueDubs.remove(runnable)
+            val activePlayer = player ?: return@Runnable
+            if (!isFilterEnabled || !dubReplacements || !activePlayer.isPlaying) return@Runnable
+            if (kotlin.math.abs(activePlayer.currentPosition - targetPositionMs) > CUE_DUB_SEEK_TOLERANCE_MS) {
+                return@Runnable
+            }
+            lastFallbackDubAtMs = activePlayer.currentPosition + subtitleOffsetMs
+            lastFallbackDubWord = word
+            val dub = dubPlayer ?: DubPlayer(context).also { dubPlayer = it; Thread { it.prepare() }.start() }
+            dub.playRandom(form, 1200L, word)
+        }
+        pendingCueDubs.add(runnable)
+        // delayMs is media time; postDelayed is wall-clock (see residual A).
+        val speed = player?.playbackParameters?.speed?.takeIf { it > 0f } ?: 1f
+        mainHandler.postDelayed(runnable, (delayMs / speed).toLong())
+    }
+
+    private fun cancelPendingCueDubs() {
+        pendingCueDubs.forEach { mainHandler.removeCallbacks(it) }
+        pendingCueDubs.clear()
+    }
+
     private fun restoreVolumeIfMuted() {
         cancelPendingDub()
+        cancelPendingCueDubs()
         DialogueSuppressor.active = false
         val activePlayer = player
         if (isCurrentlyMuted) {
@@ -632,6 +684,8 @@ class ProfanityMuteController(
         // After a fallback dub, suppress a second dub for the same word
         // from a late-arriving interval within this span.
         private const val FALLBACK_DUB_SUPPRESS_MS = 4000L
+        // A delayed cue-fallback dub only fires near its target position.
+        private const val CUE_DUB_SEEK_TOLERANCE_MS = 1500L
         private const val CONNECT_TIMEOUT_MS = 8_000
         private const val READ_TIMEOUT_MS = 10_000
         private const val MAX_REDIRECTS = 5

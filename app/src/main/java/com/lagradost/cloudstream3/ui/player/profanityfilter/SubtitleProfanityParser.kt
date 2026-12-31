@@ -460,7 +460,46 @@ object SubtitleProfanityParser {
         return ((h * 3600L) + (m * 60L) + s) * 1000L + ms
     }
 
+    /** Mute length + dub delay (offsets from cue render) for the rendered-cue fallback. */
+    data class CueFallbackWindow(val muteForMs: Long, val dubDelayMs: Long)
+
+    /**
+     * Rendered-cue fallback timing. The fallback only sees cue text at render
+     * time, not its duration, so estimate duration from length (~18 chars/s
+     * reading speed) and place the flagged words by character fraction, the
+     * same estimation the precise/segment paths use. A fixed 1.8s mute from
+     * render leaked swears spoken late in longer cues (Revyl Deadpool
+     * 2026-12-31: early "Fudge" dub, then the actual swear audible after the
+     * mute expired), so the mute now runs until the LAST match's estimated
+     * end plus pad, and the dub is delayed to the FIRST match's estimated
+     * position instead of firing over clean dialogue at cue start.
+     */
+    fun cueFallbackWindow(cleanText: String, matchRanges: List<IntRange>): CueFallbackWindow {
+        if (cleanText.isEmpty() || matchRanges.isEmpty()) {
+            return CueFallbackWindow(CUE_FALLBACK_MIN_MUTE_MS, 0L)
+        }
+        val estCueMs = (cleanText.length * CUE_FALLBACK_MS_PER_CHAR)
+            .coerceIn(CUE_FALLBACK_MIN_CUE_MS, CUE_FALLBACK_MAX_CUE_MS)
+        fun offsetOf(charIndex: Int): Long =
+            estCueMs * charIndex.coerceIn(0, cleanText.length) / cleanText.length
+        val firstStartMs = offsetOf(matchRanges.first().first)
+        val lastEndMs = offsetOf(matchRanges.last().last + 1)
+        val muteForMs = maxOf(CUE_FALLBACK_MIN_MUTE_MS, lastEndMs + CUE_FALLBACK_TAIL_PAD_MS)
+            .coerceAtMost(CUE_FALLBACK_MAX_CUE_MS + CUE_FALLBACK_TAIL_PAD_MS)
+        // Estimates on very early words are noise; dub immediately there.
+        val dubDelayMs = if (firstStartMs < CUE_FALLBACK_MIN_DUB_DELAY_MS) 0L else firstStartMs
+        return CueFallbackWindow(muteForMs, dubDelayMs)
+    }
+
     const val DEFAULT_BUFFER_MS = 250L
+
+    // Rendered-cue fallback estimation (see cueFallbackWindow).
+    private const val CUE_FALLBACK_MS_PER_CHAR = 55L
+    private const val CUE_FALLBACK_MIN_CUE_MS = 1000L
+    private const val CUE_FALLBACK_MAX_CUE_MS = 7000L
+    private const val CUE_FALLBACK_MIN_MUTE_MS = 1800L
+    private const val CUE_FALLBACK_TAIL_PAD_MS = 500L
+    private const val CUE_FALLBACK_MIN_DUB_DELAY_MS = 350L
 
     // Precise (estimated word-level) muting only applies to cues at least this
     // long; shorter cues are muted whole because position estimates on them

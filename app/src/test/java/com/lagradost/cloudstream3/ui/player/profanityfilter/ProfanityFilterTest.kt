@@ -278,6 +278,43 @@ class ProfanityFilterTest {
     }
 
     @Test
+    fun `cue fallback mute covers late swear in long cue`() {
+        // Revyl Deadpool leak: fixed 1.8s mute from cue render expired
+        // before a late-cue swear was spoken, dub fired early instead.
+        val text = "I did not order the pizza, so just order the fucking pie already"
+        val start = text.indexOf("fucking")
+        val window = SubtitleProfanityParser.cueFallbackWindow(
+            text, listOf(start until start + "fucking".length)
+        )
+        assertTrue("mute ${window.muteForMs} must outlast fixed 1800ms", window.muteForMs > 1800L)
+        assertTrue("dub delayed to word, was ${window.dubDelayMs}", window.dubDelayMs > 350L)
+        assertTrue(window.dubDelayMs < window.muteForMs)
+    }
+
+    @Test
+    fun `cue fallback short early swear keeps minimum mute and immediate dub`() {
+        val text = "Fuck off."
+        val window = SubtitleProfanityParser.cueFallbackWindow(text, listOf(0 until 4))
+        assertEquals(1800L, window.muteForMs)
+        assertEquals(0L, window.dubDelayMs)
+    }
+
+    @Test
+    fun `cue fallback mute covers last of multiple swears`() {
+        val text = "Fuck this, and seriously fuck that whole ridiculous plan of yours too"
+        val first = text.indexOf("Fuck")
+        val second = text.indexOf("fuck", first + 1)
+        val window = SubtitleProfanityParser.cueFallbackWindow(
+            text, listOf(first until first + 4, second until second + 4)
+        )
+        val single = SubtitleProfanityParser.cueFallbackWindow(
+            text, listOf(first until first + 4)
+        )
+        assertTrue(window.muteForMs > single.muteForMs)
+        assertEquals(0L, window.dubDelayMs)
+    }
+
+    @Test
     fun `censored caption markers count as profanity`() {
         for (marker in listOf("[ __]", "[ _ _ ]", "____", "f***", "[expletive]")) {
             val srt = "1\n00:00:01,000 --> 00:00:03,000\nWhat the $marker was that\n"
