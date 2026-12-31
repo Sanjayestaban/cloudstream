@@ -30,7 +30,7 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
       - name: Run unit tests
-        run: ./gradlew --no-daemon :app:testPrereleaseDebugUnitTest
+        run: ./gradlew --no-daemon --no-build-cache :app:cleanTestPrereleaseDebugUnitTest :app:testPrereleaseDebugUnitTest
       - name: Build Prerelease Debug APK
         run: ./gradlew --no-daemon :app:assemblePrereleaseDebug
       - name: Record APK hash
