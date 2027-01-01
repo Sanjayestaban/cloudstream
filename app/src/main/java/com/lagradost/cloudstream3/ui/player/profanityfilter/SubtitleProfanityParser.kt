@@ -222,7 +222,16 @@ object SubtitleProfanityParser {
                         // original-then-dub (word onset before window start);
                         // estimation/sync error leaks at the front, so start
                         // earlier than the trail pad. Dub anchor unchanged.
-                        windowStart = maxOf(estStart - padMs - LEAD_PAD_EXTRA_MS, segStartMs - safeBuffer - uncertaintyMs - LEAD_PAD_EXTRA_MS)
+                        // Total lead is capped: Revyl litmus 2026-12-31 showed
+                        // pad+extra (~1078ms) swallowing clean lead-in words,
+                        // and the rendered-cue fallback now covers a window
+                        // that still starts after the word, so excess lead
+                        // only cuts clean dialogue.
+                        windowStart = maxOf(
+                            estStart - padMs - LEAD_PAD_EXTRA_MS,
+                            segStartMs - safeBuffer - uncertaintyMs - LEAD_PAD_EXTRA_MS,
+                            estStart - TOTAL_LEAD_MAX_MS
+                        )
                         windowEnd = minOf(estEnd + padMs, segEndMs + safeBuffer + uncertaintyMs)
                     }
                     rawMatches.add(
@@ -263,7 +272,11 @@ object SubtitleProfanityParser {
                     val estEnd = cue.startMs + (durationMs * endFraction).toLong()
                     rawMatches.add(
                         MuteInterval(
-                            startMs = (estStart - padMs - LEAD_PAD_EXTRA_MS).coerceAtLeast((cue.startMs - safeBuffer - LEAD_PAD_EXTRA_MS).coerceAtLeast(0L)),
+                            startMs = maxOf(
+                                estStart - padMs - LEAD_PAD_EXTRA_MS,
+                                cue.startMs - safeBuffer - LEAD_PAD_EXTRA_MS,
+                                estStart - TOTAL_LEAD_MAX_MS
+                            ).coerceAtLeast(0L),
                             endMs = minOf(estEnd + padMs, cue.endMs + safeBuffer),
                             dubForm = dubFormOf(match.value),
                             dubWord = match.value.lowercase(),
@@ -553,6 +566,9 @@ object SubtitleProfanityParser {
     // Extra lead (window-start) pad on estimated windows only; trail pad
     // unchanged so following clean dialogue is not clipped more.
     private const val LEAD_PAD_EXTRA_MS = 450L
+    // Cap on total lead (pad + extra) before the estimated word start on
+    // estimated windows; see segment window comment. Trail pad unchanged.
+    private const val TOTAL_LEAD_MAX_MS = 700L
     // Long-cue segments up to this long still get an estimated word window
     // (with a larger pad); longer run-on segments mute whole-segment.
     private const val MAX_PRECISE_SEGMENT_MS = 6000L

@@ -207,6 +207,8 @@ class ProfanityFilterTest {
         assertEquals(1, precise.size)
         assertTrue(precise[0].startMs > 2000L)
         assertTrue(precise[0].endMs - precise[0].startMs < 4000L)
+        // Segment windows obey the same 700ms total-lead cap.
+        assertTrue(precise[0].dubAtMs - precise[0].startMs <= 700L)
         assertTrue(precise[0].dubAtMs in precise[0].startMs..precise[0].endMs)
     }
 
@@ -272,7 +274,9 @@ class ProfanityFilterTest {
         val precise = SubtitleProfanityParser.parseAndFindMuteIntervals(srt, regex(), precise = true)
         assertEquals(1, precise.size)
         val leadMs = precise[0].dubAtMs - precise[0].startMs
-        assertTrue(leadMs >= 800L)
+        // Asymmetric (well over the trail pad) but capped at 700ms total:
+        // uncapped pad+extra clipped clean lead-in words on the litmus.
+        assertTrue(leadMs in 600L..700L)
         assertTrue(precise[0].startMs >= 10000L - 700L)
     }
 
