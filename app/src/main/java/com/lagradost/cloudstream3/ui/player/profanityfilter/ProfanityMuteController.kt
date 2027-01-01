@@ -172,16 +172,22 @@ class ProfanityMuteController(
             val activePlayer = player ?: return
             // Safety net (Revyl Deadpool ~14:43 leak): intervals loaded from
             // the subtitle file can still miss a rendered cue (timing/text
-            // mismatch in the fetched file). If no interval covers now or
-            // starts within the cue's likely span, mute from the rendered
-            // cue itself. An upcoming precise interval within that span
-            // means the file path already covers this cue: stay out of its
-            // way so precise timing/dub placement is unchanged.
+            // mismatch in the fetched file). Mute from the rendered cue
+            // itself unless a loaded interval genuinely covers this word:
+            // overlapping now, or anchored near the word's estimated
+            // position in this cue. A late interval (anchor far after the
+            // estimate) does NOT cover — Revyl Superbad 2026-12-31 showed
+            // original-then-dub because such an interval suppressed this
+            // fallback, then muted/dubbed after the word was spoken. The
+            // late interval's own dub is suppressed as a duplicate below.
             val nowMs = activePlayer.currentPosition + subtitleOffsetMs
-            val covered = muteIntervals.any {
-                it.endMs >= nowMs - CUE_FALLBACK_COVER_PAD_MS &&
-                    it.startMs <= nowMs + CUE_FALLBACK_COVER_WINDOW_MS
-            }
+            val window = SubtitleProfanityParser.cueFallbackWindow(
+                clean, matches.map { it.range }
+            )
+            val covered = SubtitleProfanityParser.cueFallbackCovered(
+                muteIntervals, nowMs, nowMs + window.dubDelayMs,
+                match.value.lowercase()
+            )
             if (covered) return
             cueDubWord = match.value.lowercase()
             cueDubForm = when {
@@ -193,12 +199,9 @@ class ProfanityMuteController(
                 else -> "base"
             }
             // Fixed 1.8s from render leaked late-cue swears (dub early,
-            // swear audible after expiry). Estimate word positions from
-            // cue length: mute until the last match's estimated end, dub
-            // at the first match's estimated position.
-            val window = SubtitleProfanityParser.cueFallbackWindow(
-                clean, matches.map { it.range }
-            )
+            // swear audible after expiry). window (above) estimates word
+            // positions from cue length: mute until the last match's
+            // estimated end, dub at the first match's estimated position.
             val cueStartMs = activePlayer.currentPosition
             cueMuteUntilMs = maxOf(cueMuteUntilMs, cueStartMs + window.muteForMs)
             ProfanityLog.log(context, "cue fallback mute at ${cueStartMs}ms for ${window.muteForMs}ms dubDelay=${window.dubDelayMs}ms matches=${matches.size} form=$cueDubForm intervals=${muteIntervals.size} text=${clean.take(120)}")
@@ -736,13 +739,6 @@ class ProfanityMuteController(
         private const val DEFAULT_POLL_INTERVAL_MS = 50L
         private const val MAX_DUB_WARP_WINDOW_MS = 1500L
         private const val DUB_EARLY_TOLERANCE_MS = 300L
-        // Rendered-cue fallback coverage check: only an interval that
-        // overlaps now or starts very soon counts as covering the cue.
-        // A longer window let a misplaced segment window starting ~3s
-        // late suppress the fallback while the actual word leaked
-        // (peer review of segment splitting).
-        private const val CUE_FALLBACK_COVER_PAD_MS = 250L
-        private const val CUE_FALLBACK_COVER_WINDOW_MS = 1200L
         // After a fallback dub, suppress a second dub for the same word
         // from a late-arriving interval within this span.
         private const val FALLBACK_DUB_SUPPRESS_MS = 4000L

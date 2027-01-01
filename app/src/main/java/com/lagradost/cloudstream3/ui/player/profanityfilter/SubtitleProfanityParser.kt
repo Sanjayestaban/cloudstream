@@ -495,6 +495,36 @@ object SubtitleProfanityParser {
         return CueFallbackWindow(muteForMs, dubDelayMs)
     }
 
+    /**
+     * Does a loaded interval already cover a rendered cue's flagged word?
+     * The rendered cue is timing ground truth for when the line is spoken;
+     * [estimatedWordMs] is that word's estimated position (cue render +
+     * [CueFallbackWindow.dubDelayMs]). An interval counts as covering only
+     * if it overlaps now / starts almost immediately, or its dub anchor
+     * lands near the estimated word (a well-synced precise window for a
+     * late-in-cue swear legitimately starts well after cue render).
+     * An interval whose anchor is far AFTER the estimate is a late /
+     * mis-synced subtitle file: Revyl Superbad 2026-12-31 on 7797ac4a
+     * showed original-then-dub across unrelated word pairs despite the
+     * lead pad, i.e. the mute+dub arrived after the word was spoken and
+     * the old "starts within 1200ms" check suppressed the fallback that
+     * would have muted from cue render. Such intervals must NOT cover.
+     */
+    fun cueFallbackCovered(
+        intervals: List<MuteInterval>,
+        nowMs: Long,
+        estimatedWordMs: Long,
+        dubWord: String
+    ): Boolean = intervals.any { interval ->
+        (dubWord.isEmpty() || interval.dubWord.isEmpty() ||
+            interval.dubWord.equals(dubWord, ignoreCase = true)) &&
+            ((interval.endMs >= nowMs - CUE_FALLBACK_COVER_PAD_MS &&
+                interval.startMs <= nowMs + CUE_FALLBACK_COVER_START_MS) ||
+                (interval.dubAtMs >= 0L &&
+                    kotlin.math.abs(interval.dubAtMs - estimatedWordMs) <=
+                    CUE_FALLBACK_COVER_ANCHOR_TOLERANCE_MS))
+    }
+
     const val DEFAULT_BUFFER_MS = 250L
 
     // Rendered-cue fallback estimation (see cueFallbackWindow).
@@ -504,6 +534,12 @@ object SubtitleProfanityParser {
     private const val CUE_FALLBACK_MIN_MUTE_MS = 1800L
     private const val CUE_FALLBACK_TAIL_PAD_MS = 500L
     private const val CUE_FALLBACK_MIN_DUB_DELAY_MS = 350L
+    // Coverage check (see cueFallbackCovered): overlap/near-start grace,
+    // and how far an interval's dub anchor may sit from the rendered
+    // cue's estimated word position while still counting as synced.
+    private const val CUE_FALLBACK_COVER_PAD_MS = 250L
+    private const val CUE_FALLBACK_COVER_START_MS = 350L
+    private const val CUE_FALLBACK_COVER_ANCHOR_TOLERANCE_MS = 700L
 
     // Precise (estimated word-level) muting only applies to cues at least this
     // long; shorter cues are muted whole because position estimates on them

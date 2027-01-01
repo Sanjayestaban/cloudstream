@@ -334,6 +334,48 @@ class ProfanityFilterTest {
     }
 
     @Test
+    fun `late interval does not suppress cue fallback`() {
+        // Revyl Superbad 2026-12-31 (7797ac4a): original-then-dub across
+        // word pairs — the loaded interval arrived after the word was
+        // spoken, but "starts within 1200ms" counted it as covering and
+        // suppressed the rendered-cue fallback.
+        val now = 100_000L
+        val estimatedWord = now + 400L
+        fun interval(start: Long, end: Long, dubAt: Long, word: String = "fucking") =
+            SubtitleProfanityParser.MuteInterval(start, end, "ing", word, dubAt)
+        // Late/mis-synced: starts 1s after render, anchor 1.5s after estimate.
+        assertFalse(
+            SubtitleProfanityParser.cueFallbackCovered(
+                listOf(interval(now + 1000, now + 2200, estimatedWord + 1500)),
+                now, estimatedWord, "fucking"
+            )
+        )
+        // Well-synced precise window for a late-in-cue swear: starts well
+        // after render but anchor matches the estimate — still covers, so
+        // clean dialogue before the word is not muted by the fallback.
+        assertTrue(
+            SubtitleProfanityParser.cueFallbackCovered(
+                listOf(interval(now + 1800, now + 3000, now + 2400)),
+                now, now + 2400, "fucking"
+            )
+        )
+        // Overlapping now covers regardless of anchor.
+        assertTrue(
+            SubtitleProfanityParser.cueFallbackCovered(
+                listOf(interval(now - 200, now + 800, now + 300)),
+                now, estimatedWord, "fucking"
+            )
+        )
+        // A different word's interval never covers this cue.
+        assertFalse(
+            SubtitleProfanityParser.cueFallbackCovered(
+                listOf(interval(now - 200, now + 800, now + 300, word = "shit")),
+                now, estimatedWord, "fucking"
+            )
+        )
+    }
+
+    @Test
     fun `censored caption markers count as profanity`() {
         for (marker in listOf("[ __]", "[ _ _ ]", "____", "f***", "[expletive]")) {
             val srt = "1\n00:00:01,000 --> 00:00:03,000\nWhat the $marker was that\n"
