@@ -55,7 +55,7 @@ object ProfanityFilterTestPlayer {
         // YouTube is a provider, not an extractor: LinkGenerator cannot
         // resolve watch URLs. Route those through the installed provider.
         val generator = if ("youtube.com/watch" in normalized) {
-            YouTubeProviderGenerator(normalized)
+            YouTubeProviderGenerator(activity.applicationContext, normalized)
         } else {
             LinkGenerator(listOf(BasicLink(normalized)), id = TEST_ID)
         }
@@ -119,8 +119,22 @@ object ProfanityFilterTestPlayer {
     }
 
     private class YouTubeProviderGenerator(
+        private val context: android.content.Context,
         private val url: String
     ) : NoVideoGenerator(TEST_ID) {
+        private fun fail(reason: String): Boolean {
+            // Never fail silently (Thomas/Revyl 2026-12-31: tap did
+            // nothing, no toast). Log + tell the user why.
+            ProfanityLog.log(context, "custom test link failed: $reason url=$url")
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(
+                    context,
+                    "Custom test link failed: $reason",
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+            return false
+        }
         override suspend fun generateLinks(
             clearCache: Boolean,
             sourceTypes: Set<ExtractorLinkType>,
@@ -129,26 +143,44 @@ object ProfanityFilterTestPlayer {
             offset: Int,
             isCasting: Boolean
         ): Boolean {
-            val api = com.lagradost.cloudstream3.APIHolder.allProviders
-                .firstOrNull { it.name.contains("youtube", ignoreCase = true) }
-                ?: return false
-            val response = try {
-                api.load(url)
-            } catch (e: Exception) {
-                null
-            } ?: return false
-            val data = (response as? com.lagradost.cloudstream3.MovieLoadResponse)?.dataUrl
-                ?: response.url
-            return try {
-                api.loadLinks(
-                    data,
-                    isCasting,
-                    { subtitleCallback(com.lagradost.cloudstream3.ui.player.PlayerSubtitleHelper.getSubtitleData(it)) },
-                    { callback(it to null) }
-                )
-            } catch (e: Exception) {
-                false
+            val apis = com.lagradost.cloudstream3.APIHolder.allProviders.filter {
+                it.name.contains("youtube", ignoreCase = true) ||
+                    it.name.contains("invidious", ignoreCase = true)
             }
+            if (apis.isEmpty()) {
+                return fail("no YouTube provider installed (add Official Extensions Repo, install Youtube)")
+            }
+            var lastError = "provider returned no links"
+            for (api in apis) {
+                val response = try {
+                    api.load(url)
+                } catch (e: Exception) {
+                    lastError = "${api.name} load failed: ${e.message}"
+                    null
+                } ?: continue
+                val candidates = listOfNotNull(
+                    (response as? com.lagradost.cloudstream3.MovieLoadResponse)?.dataUrl,
+                    response.url,
+                    url
+                ).distinct()
+                for (data in candidates) {
+                    var gotLink = false
+                    val ok = try {
+                        api.loadLinks(
+                            data,
+                            isCasting,
+                            { subtitleCallback(com.lagradost.cloudstream3.ui.player.PlayerSubtitleHelper.getSubtitleData(it)) },
+                            { gotLink = true; callback(it to null) }
+                        )
+                    } catch (e: Exception) {
+                        lastError = "${api.name} links failed: ${e.message}"
+                        false
+                    }
+                    if (ok && gotLink) return true
+                    if (!gotLink) lastError = "${api.name} returned no links (YouTube extractor may be broken upstream)"
+                }
+            }
+            return fail(lastError)
         }
     }
 
