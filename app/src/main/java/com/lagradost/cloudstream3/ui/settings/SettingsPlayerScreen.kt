@@ -207,6 +207,19 @@ object SettingsPlayerScreen : SearchableSettings {
                         enabled = profanityFilterEnabled,
                     ),
                     Preference.PreferenceItem.TextPreference(
+                        title = stringResource(R.string.profanity_filter_test_link_title),
+                        subtitle = stringResource(R.string.profanity_filter_test_link_summary),
+                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
+                        onClick = {
+                            activity?.let { act ->
+                                val url = androidx.preference.PreferenceManager
+                                    .getDefaultSharedPreferences(act)
+                                    .getString("profanity_filter_test_url", "https://www.youtube.com/watch?v=2fJ9ySJYFVo") ?: "https://www.youtube.com/watch?v=2fJ9ySJYFVo"
+                                com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityFilterTestPlayer.playLink(act, url)
+                            }
+                        },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
                         title = stringResource(R.string.profanity_filter_export_title),
                         subtitle = stringResource(R.string.profanity_filter_export_summary),
                         icon = painterResource(R.drawable.ic_outline_subtitles_24),
@@ -251,19 +264,6 @@ object SettingsPlayerScreen : SearchableSettings {
                                     }
                                     act.startActivity(android.content.Intent.createChooser(intent, "Share filter log"))
                                 }
-                            }
-                        },
-                    ),
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(R.string.profanity_filter_test_link_title),
-                        subtitle = stringResource(R.string.profanity_filter_test_link_summary),
-                        icon = painterResource(R.drawable.ic_outline_subtitles_24),
-                        onClick = {
-                            activity?.let { act ->
-                                val url = androidx.preference.PreferenceManager
-                                    .getDefaultSharedPreferences(act)
-                                    .getString("profanity_filter_test_url", "https://www.youtube.com/watch?v=2fJ9ySJYFVo") ?: "https://www.youtube.com/watch?v=2fJ9ySJYFVo"
-                                com.lagradost.cloudstream3.ui.player.profanityfilter.ProfanityFilterTestPlayer.playLink(act, url)
                             }
                         },
                     ),

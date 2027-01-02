@@ -410,4 +410,29 @@ class ProfanityFilterTest {
             ranked
         )
     }
+
+    @Test
+    fun `custom test link preflight explains fresh install failure`() {
+        val youtube = "https://www.youtube.com/watch?v=2fJ9ySJYFVo"
+        // Fresh install: no YouTube provider, must explain instead of
+        // silently doing nothing.
+        val blocked = ProfanityFilterTestPlayer.customTestLinkBlockReason(youtube, false)
+        assertTrue(blocked != null && "No YouTube provider" in blocked)
+        // Provider installed: attempt playback.
+        assertEquals(
+            null,
+            ProfanityFilterTestPlayer.customTestLinkBlockReason(youtube, true)
+        )
+        // Blank link explains itself either way.
+        assertTrue(
+            ProfanityFilterTestPlayer.customTestLinkBlockReason("", true) != null
+        )
+        // Direct links need no YouTube provider.
+        assertEquals(
+            null,
+            ProfanityFilterTestPlayer.customTestLinkBlockReason(
+                "https://example.com/clip.mp4", false
+            )
+        )
+    }
 }

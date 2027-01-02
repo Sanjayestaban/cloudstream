@@ -50,7 +50,6 @@ object ProfanityFilterTestPlayer {
      * track for the link.
      */
     fun playLink(activity: Activity, url: String) {
-        if (url.isBlank()) return
         val normalized = normalizeVideoUrl(url)
         // NSFW guard is always on, pasted test links included.
         if (NsfwGuard.looksAdultUrl(normalized)) {
@@ -58,6 +57,21 @@ object ProfanityFilterTestPlayer {
             android.widget.Toast.makeText(
                 activity,
                 "Blocked by the NSFW guard",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        // Preflight: never open the player for a link we already know
+        // cannot play. The player would flash open, find no links, pop
+        // back to settings and leave only an easily missed short toast,
+        // which reads as a silent no-op (Revyl 2027-01-01, fresh install
+        // with no YouTube provider). Stay in settings and say why.
+        val blockReason = customTestLinkBlockReason(normalized, hasYouTubeProvider())
+        if (blockReason != null) {
+            ProfanityLog.log(activity, "custom test link blocked: $blockReason url=$normalized")
+            android.widget.Toast.makeText(
+                activity,
+                blockReason,
                 android.widget.Toast.LENGTH_LONG
             ).show()
             return
@@ -73,6 +87,30 @@ object ProfanityFilterTestPlayer {
             R.id.global_to_navigation_player,
             GeneratorPlayer.newInstance(generator, 0)
         )
+    }
+
+    internal fun hasYouTubeProvider(): Boolean =
+        com.lagradost.cloudstream3.APIHolder.allProviders.any {
+            it.name.contains("youtube", ignoreCase = true) ||
+                it.name.contains("invidious", ignoreCase = true)
+        }
+
+    /**
+     * Why a custom test link cannot play right now, or null if it can be
+     * attempted. Pure so the average-user failure modes are unit-tested:
+     * blank link, and a YouTube link with no YouTube provider installed
+     * (the fresh-install default state).
+     */
+    internal fun customTestLinkBlockReason(
+        normalizedUrl: String,
+        hasYouTubeProvider: Boolean
+    ): String? = when {
+        normalizedUrl.isBlank() ->
+            "Paste a custom test link first"
+        "youtube.com/watch" in normalizedUrl && !hasYouTubeProvider ->
+            "No YouTube provider installed yet. Tap Add Official Extensions " +
+                "Repo, install Youtube, then try again."
+        else -> null
     }
 
     /**
