@@ -310,7 +310,7 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val profanityFilterDubReplacements = preferences.getBoolean("profanity_filter_dub_replacements", true)
     val profanityFilterTranscription = preferences.getBoolean("profanity_filter_transcription", false)
     val profanityFilterAutoPullSubtitles = preferences.getBoolean("profanity_filter_auto_pull_subtitles", true)
-    val profanityFilterTestUrl = preferences.getString("profanity_filter_test_url", "https://www.youtube.com/watch?v=IGQGkViR5k4")
+    val profanityFilterTestUrl = preferences.getString("profanity_filter_test_url", "https://www.youtube.com/watch?v=2fJ9ySJYFVo")
     val profanityFilterCustomWords = preferences.getString("profanity_filter_custom_words", "")
 }
 
