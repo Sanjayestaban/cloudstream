@@ -38,6 +38,24 @@ object NsfwGuard {
         }
     }
 
+    // Adult hosts blocked outright for user-pasted links (test player).
+    private val adultHosts = listOf(
+        "pornhub.", "xvideos.", "xnxx.", "xhamster.", "redtube.",
+        "youporn.", "onlyfans.", "fansly.", "chaturbate.", "stripchat.",
+        "livejasmin.", "brazzers.", "bangbros.", "spankbang.", "eporner.",
+        "tube8.", "motherless.", "rule34.", "nhentai.", "hanime."
+    )
+
+    /** URL check for pasted links: adult host or adult marker in path. */
+    fun looksAdultUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        val lower = url.lowercase()
+        if (adultHosts.any { it in lower }) return true
+        // Tokenize host/path so whole-word markers can match.
+        val tokens = lower.replace(Regex("[^a-z0-9+]+"), " ")
+        return looksAdult(tokens)
+    }
+
     fun filterSearch(items: List<SearchResponse>): List<SearchResponse> {
         if (com.lagradost.cloudstream3.MainAPI.settingsForProvider.enableAdult) return items
         return items.filter { it.type != TvType.NSFW && !looksAdult(it.name) }

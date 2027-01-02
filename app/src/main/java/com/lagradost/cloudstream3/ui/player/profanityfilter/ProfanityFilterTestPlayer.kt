@@ -52,6 +52,16 @@ object ProfanityFilterTestPlayer {
     fun playLink(activity: Activity, url: String) {
         if (url.isBlank()) return
         val normalized = normalizeVideoUrl(url)
+        // NSFW guard is always on, pasted test links included.
+        if (NsfwGuard.looksAdultUrl(normalized)) {
+            ProfanityLog.log(activity, "custom test link blocked by NSFW guard")
+            android.widget.Toast.makeText(
+                activity,
+                "Blocked by the NSFW guard",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            return
+        }
         // YouTube is a provider, not an extractor: LinkGenerator cannot
         // resolve watch URLs. Route those through the installed provider.
         val generator = if ("youtube.com/watch" in normalized) {
