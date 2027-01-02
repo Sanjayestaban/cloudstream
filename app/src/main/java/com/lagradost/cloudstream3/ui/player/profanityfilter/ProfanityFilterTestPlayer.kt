@@ -107,9 +107,9 @@ object ProfanityFilterTestPlayer {
     ): String? = when {
         normalizedUrl.isBlank() ->
             "Paste a custom test link first"
-        "youtube.com/watch" in normalizedUrl && !hasYouTubeProvider ->
-            "No YouTube provider installed yet. Tap Add Official Extensions " +
-                "Repo, install Youtube, then try again."
+        // YouTube links attempt the built-in extractor first (Claude
+        // fix pack), so no provider is required to try. Failure inside
+        // the generator toasts the reason, never silent.
         else -> null
     }
 

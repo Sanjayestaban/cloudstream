@@ -414,10 +414,12 @@ class ProfanityFilterTest {
     @Test
     fun `custom test link preflight explains fresh install failure`() {
         val youtube = "https://www.youtube.com/watch?v=2fJ9ySJYFVo"
-        // Fresh install: no YouTube provider, must explain instead of
-        // silently doing nothing.
-        val blocked = ProfanityFilterTestPlayer.customTestLinkBlockReason(youtube, false)
-        assertTrue(blocked != null && "No YouTube provider" in blocked)
+        // Fresh install: built-in extractor attempts YouTube with no
+        // provider installed; generator toasts reason on failure.
+        assertEquals(
+            null,
+            ProfanityFilterTestPlayer.customTestLinkBlockReason(youtube, false)
+        )
         // Provider installed: attempt playback.
         assertEquals(
             null,
