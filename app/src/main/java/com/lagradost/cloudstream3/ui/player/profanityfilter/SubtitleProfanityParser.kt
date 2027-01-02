@@ -232,7 +232,14 @@ object SubtitleProfanityParser {
                             segStartMs - safeBuffer - uncertaintyMs - LEAD_PAD_EXTRA_MS,
                             estStart - TOTAL_LEAD_MAX_MS
                         )
-                        windowEnd = minOf(estEnd + padMs, segEndMs + safeBuffer + uncertaintyMs)
+                        // Trail pad capped too: Revyl litmus 2027-01-01
+                        // (lead-cap build) showed the uncapped segment
+                        // trail (~580-640ms) clipping the clean words
+                        // after the dub; excess trail only cuts dialogue.
+                        windowEnd = minOf(
+                            estEnd + minOf(padMs, TOTAL_TRAIL_MAX_MS),
+                            segEndMs + safeBuffer + uncertaintyMs
+                        )
                     }
                     rawMatches.add(
                         MuteInterval(
@@ -277,7 +284,10 @@ object SubtitleProfanityParser {
                                 cue.startMs - safeBuffer - LEAD_PAD_EXTRA_MS,
                                 estStart - TOTAL_LEAD_MAX_MS
                             ).coerceAtLeast(0L),
-                            endMs = minOf(estEnd + padMs, cue.endMs + safeBuffer),
+                            endMs = minOf(
+                                estEnd + minOf(padMs, TOTAL_TRAIL_MAX_MS),
+                                cue.endMs + safeBuffer
+                            ),
                             dubForm = dubFormOf(match.value),
                             dubWord = match.value.lowercase(),
                             dubAtMs = estStart
@@ -567,8 +577,11 @@ object SubtitleProfanityParser {
     // unchanged so following clean dialogue is not clipped more.
     private const val LEAD_PAD_EXTRA_MS = 450L
     // Cap on total lead (pad + extra) before the estimated word start on
-    // estimated windows; see segment window comment. Trail pad unchanged.
+    // estimated windows; see segment window comment.
     private const val TOTAL_LEAD_MAX_MS = 700L
+    // Cap on trail pad after the estimated word end on estimated windows;
+    // uncapped segment trail clipped clean words after the dub (litmus).
+    private const val TOTAL_TRAIL_MAX_MS = 400L
     // Long-cue segments up to this long still get an estimated word window
     // (with a larger pad); longer run-on segments mute whole-segment.
     private const val MAX_PRECISE_SEGMENT_MS = 6000L

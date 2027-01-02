@@ -209,6 +209,9 @@ class ProfanityFilterTest {
         assertTrue(precise[0].endMs - precise[0].startMs < 4000L)
         // Segment windows obey the same 700ms total-lead cap.
         assertTrue(precise[0].dubAtMs - precise[0].startMs <= 700L)
+        // Trail pad capped at 400ms past the estimated word end
+        // (word itself ~290ms here), so following dialogue survives.
+        assertTrue(precise[0].endMs - precise[0].dubAtMs <= 750L)
         assertTrue(precise[0].dubAtMs in precise[0].startMs..precise[0].endMs)
     }
 
@@ -278,6 +281,8 @@ class ProfanityFilterTest {
         // uncapped pad+extra clipped clean lead-in words on the litmus.
         assertTrue(leadMs in 600L..700L)
         assertTrue(precise[0].startMs >= 10000L - 700L)
+        // Trail capped at 400ms past estimated word end (~184ms word).
+        assertTrue(precise[0].endMs - precise[0].dubAtMs <= 600L)
     }
 
     @Test
