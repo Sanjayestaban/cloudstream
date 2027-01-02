@@ -191,6 +191,30 @@ object ProfanityFilterTestPlayer {
             offset: Int,
             isCasting: Boolean
         ): Boolean {
+            // Built-in extractor first: needs no installed provider.
+            var links = 0
+            var subs = 0
+            try {
+                com.lagradost.cloudstream3.utils.loadExtractor(
+                    url,
+                    null,
+                    {
+                        subs++
+                        subtitleCallback(com.lagradost.cloudstream3.ui.player.PlayerSubtitleHelper.getSubtitleData(it))
+                    },
+                    {
+                        links++
+                        callback(it to null)
+                    }
+                )
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ProfanityLog.log(context, "built-in YouTube extractor failed: ${e.javaClass.simpleName}: ${e.message}")
+            }
+            ProfanityLog.log(context, "built-in YouTube extractor: links=$links subtitles=$subs")
+            if (links > 0) return true
+
             val apis = com.lagradost.cloudstream3.APIHolder.allProviders.filter {
                 it.name.contains("youtube", ignoreCase = true) ||
                     it.name.contains("invidious", ignoreCase = true)

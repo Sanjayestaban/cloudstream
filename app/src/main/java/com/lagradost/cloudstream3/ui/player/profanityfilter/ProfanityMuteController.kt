@@ -109,7 +109,64 @@ class ProfanityMuteController(
         }
     }
 
+    // Fail-closed gate: while the filter is on and no mute times are loaded,
+    // playback is held. Every play path ends in playWhenReady, so gate that.
+    private var gateClosed = false
+    private var resumeWhenReady = false
+
+    /** True while playback is held and will start by itself once filtering is ready. */
+    val isHoldingPlayback: Boolean
+        get() = gateClosed && resumeWhenReady
+
+    /** Call when the app is paused or stopped, so a late subtitle cannot start playback. */
+    fun cancelAutoResume() {
+        resumeWhenReady = false
+    }
+
+    private val gateTimeout = Runnable {
+        if (gateClosed) showBlockedMessage()
+    }
+
+    private fun showBlockedMessage() {
+        ProfanityLog.log(context, "gate: still closed, no usable subtitles")
+        Toast.makeText(
+            context,
+            "Can't filter this video yet (no usable English subtitles). " +
+                "Try another source, or turn the filter off in Settings.",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
+    private fun closeGate() {
+        val activePlayer = player ?: return
+        if (!isFilterEnabled || activeRegex == null || gateClosed) return
+        gateClosed = true
+        resumeWhenReady = activePlayer.playWhenReady
+        // A stale "ok" from the previous video would stop the forced subtitle pull.
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).edit()
+            .putBoolean("profanity_filter_last_subtitle_ok", false).apply()
+        activePlayer.playWhenReady = false
+        mainHandler.postDelayed(gateTimeout, GATE_MESSAGE_DELAY_MS)
+        ProfanityLog.log(context, "gate: closed")
+    }
+
+    private fun openGate() {
+        if (!gateClosed) return
+        gateClosed = false
+        mainHandler.removeCallbacks(gateTimeout)
+        ProfanityLog.log(context, "gate: open")
+        if (resumeWhenReady) player?.playWhenReady = true
+        resumeWhenReady = false
+    }
+
     private val playerListener = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (playWhenReady && gateClosed) {
+                resumeWhenReady = true
+                player?.playWhenReady = false
+            }
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
                 evaluateNow()
@@ -234,6 +291,7 @@ class ProfanityMuteController(
         player = exoPlayer
         refreshSettings()
         exoPlayer.addListener(playerListener)
+        closeGate()
         // Preload dub clips so the first mute is not silent while
         // SoundPool decodes 139 MP3s.
         if (dubPlayer == null) {
@@ -256,6 +314,9 @@ class ProfanityMuteController(
         subtitleLoadJob?.cancel()
         subtitleLoadJob = null
         player?.removeListener(playerListener)
+        mainHandler.removeCallbacks(gateTimeout)
+        gateClosed = false
+        resumeWhenReady = false
         restoreVolumeIfMuted()
         player = null
     }
@@ -281,6 +342,9 @@ class ProfanityMuteController(
         hideSubtitles = config.enabled && config.hideSubtitles
         keepBackground = config.keepBackground
         dubReplacements = config.dubReplacements
+        if (!isFilterEnabled || activeRegex == null) {
+            openGate()
+        }
         if (!isFilterEnabled) {
             stopPolling()
             restoreVolumeIfMuted()
@@ -309,6 +373,7 @@ class ProfanityMuteController(
         muteIntervals = emptyList()
         stopPolling()
         restoreVolumeIfMuted()
+        closeGate()
     }
 
     /**
@@ -356,6 +421,7 @@ class ProfanityMuteController(
         )
         val key = candidates.joinToString(",") { it.url } + "|" + config.toString()
         if (key == loadingUrl || key == loadedKey) return
+        closeGate()
         loadingUrl = key
         val gen = ++loadGeneration
         subtitleLoadJob?.cancel()
@@ -448,6 +514,7 @@ class ProfanityMuteController(
 
     private fun applyIntervals(intervals: List<SubtitleProfanityParser.MuteInterval>) {
         muteIntervals = intervals
+        openGate()
         ScrubbedDownloader.recordIntervals(context, intervals)
         Log.d(TAG, "Loaded ${intervals.size} profanity mute interval(s) (buffer=${bufferMs}ms)")
         Toast.makeText(
@@ -457,8 +524,15 @@ class ProfanityMuteController(
         ).show()
         androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).edit()
             .putBoolean("profanity_filter_last_subtitle_ok", true).apply()
-        ProfanityLog.log(context, "intervals loaded: ${intervals.size} " +
-            intervals.take(20).joinToString { "${it.startMs}-${it.endMs}(${it.dubForm})" })
+        val build = runCatching {
+            context.assets.open("git-hash.txt").bufferedReader().use { it.readText().trim() }
+        }.getOrDefault("unknown")
+        ProfanityLog.log(context, "intervals loaded: ${intervals.size} build=$build offsetMs=$subtitleOffsetMs")
+        intervals.withIndex().chunked(10).forEach { chunk ->
+            ProfanityLog.log(context, chunk.joinToString(" ") { (i, v) ->
+                "#$i ${v.startMs}-${v.endMs} dubAt=${v.dubAtMs} word=${v.dubWord}"
+            })
+        }
         val activePlayer = player ?: return
         if (isFilterEnabled && intervals.isNotEmpty() && activePlayer.isPlaying) {
             evaluateNow()
@@ -496,6 +570,9 @@ class ProfanityMuteController(
                 mutedViaVolume = true
             }
             isCurrentlyMuted = true
+            ProfanityLog.log(context, "mute ON pos=${activePlayer.currentPosition} offsetMs=$subtitleOffsetMs " +
+                (activeInterval?.let { "interval=${it.startMs}-${it.endMs} word=${it.dubWord}" }
+                    ?: "cueFallback until=$cueMuteUntilMs"))
             val duplicateFallbackDub = activeInterval != null &&
                 activeInterval.dubWord.isNotEmpty() &&
                 activeInterval.dubWord == lastFallbackDubWord &&
@@ -529,6 +606,7 @@ class ProfanityMuteController(
                 mutedViaVolume = false
             }
             isCurrentlyMuted = false
+            ProfanityLog.log(context, "mute OFF pos=${activePlayer.currentPosition}")
         }
     }
 
@@ -616,6 +694,7 @@ class ProfanityMuteController(
         DialogueSuppressor.active = false
         val activePlayer = player
         if (isCurrentlyMuted) {
+            ProfanityLog.log(context, "mute OFF (reset) pos=${activePlayer?.currentPosition}")
             if (activePlayer != null && mutedViaVolume) {
                 activePlayer.volume = savedVolume
             }
@@ -736,6 +815,7 @@ class ProfanityMuteController(
         }
 
         private const val TAG = "ProfanityMuteController"
+        private const val GATE_MESSAGE_DELAY_MS = 30_000L
         private const val DEFAULT_POLL_INTERVAL_MS = 50L
         private const val MAX_DUB_WARP_WINDOW_MS = 1500L
         private const val DUB_EARLY_TOLERANCE_MS = 300L

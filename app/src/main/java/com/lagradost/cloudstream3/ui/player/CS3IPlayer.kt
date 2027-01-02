@@ -783,7 +783,8 @@ class CS3IPlayer : IPlayer {
         exoPlayer?.let { exo ->
             playbackPosition = exo.currentPosition
             currentWindow = exo.currentMediaItemIndex
-            isPlaying = exo.isPlaying
+            // A held player is paused but must still autoplay after a reload.
+            isPlaying = exo.isPlaying || profanityMuteController?.isHoldingPlayback == true
         }
     }
 
@@ -832,6 +833,7 @@ class CS3IPlayer : IPlayer {
         Log.i(TAG, "onStop")
 
         saveData()
+        profanityMuteController?.cancelAutoResume()
         if (!isAudioOnlyBackground) {
             handleEvent(CSPlayerEvent.Pause, PlayerEventSource.Player)
         }
@@ -841,6 +843,7 @@ class CS3IPlayer : IPlayer {
     override fun onPause() {
         Log.i(TAG, "onPause")
         saveData()
+        profanityMuteController?.cancelAutoResume()
         if (!isAudioOnlyBackground) {
             handleEvent(CSPlayerEvent.Pause, PlayerEventSource.Player)
         }

@@ -9,7 +9,7 @@ import java.util.Locale
 
 /** Append-only diagnostic log for profanity filter testing. */
 object ProfanityLog {
-    private const val MAX_BYTES = 256 * 1024
+    private const val MAX_BYTES = 2 * 1024 * 1024
 
     fun file(context: Context): File =
         File(context.getExternalFilesDir(null) ?: context.filesDir, "profanity-filter.log")
